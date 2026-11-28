@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +7,33 @@ import 'package:provider/provider.dart';
 import '../providers/loyalty_provider.dart';
 import '../providers/user_provider.dart';
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Design tokens (sampled from the DrycleanPlus loyalty mockups)
+// ─────────────────────────────────────────────────────────────────────────────
+class _C {
+  static const green = Color(0xFF0E4733); // deep brand green
+  static const greenMid = Color(0xFF145A41);
+  static const lime = Color(0xFF7AC943); // reward / success
+  static const limeSoft = Color(0xFFDDF2CC);
+  static const sky = Color(0xFF4DBFF2); // progress card
+  static const canvas = Color(0xFFEDF5FB);
+  static const ink = Color(0xFF0F172A);
+  static const muted = Color(0xFF5B6B7F);
+  static const line = Color(0xFFE1EAF3);
+  static const logoRed = Color(0xFFE0605A);
+}
+
+/// One place to change the font for the whole screen.
+TextStyle _ts(double size, FontWeight weight, Color color, {double? height, double? letterSpacing}) =>
+    GoogleFonts.roboto(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: letterSpacing);
+
+String _money(double v) => '£${v.toStringAsFixed(2)}';
+String _shortDate(DateTime d) => DateFormat('d MMM').format(d);
+String _fullDate(DateTime d) => DateFormat('d MMM yyyy').format(d);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Screen
+// ─────────────────────────────────────────────────────────────────────────────
 class LoyaltyScreen extends StatefulWidget {
   final int initialTab;
   const LoyaltyScreen({super.key, this.initialTab = 0});
@@ -18,163 +47,54 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   final Set<int> _expandedRounds = {};
   bool _shownAutoPopup = false;
 
-  static const _navyDark = Color(0xFF0A1D4E);
-  static const _navyMid = Color(0xFF143C8C);
-  static const _royalBlue = Color(0xFF1C61E4);
-  static const _emerald = Color(0xFF0E5A3E);
-  static const _mint = Color(0xFF22C55E);
-  static const _gold = Color(0xFFFFC73A);
-  static const _ink = Color(0xFF0F172A);
-  static const _muted = Color(0xFF64748B);
-  static const _canvas = Color(0xFFF4F7FB);
-
   @override
   void initState() {
     super.initState();
     _tabIndex = widget.initialTab.clamp(0, 2);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowUnlockSheet());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowUnlockPage());
   }
 
-  void _maybeShowUnlockSheet() {
+  void _maybeShowUnlockPage() {
     if (!mounted || _shownAutoPopup) return;
     final lp = context.read<LoyaltyProvider>();
-    if (lp.hasUncelebratedReward && lp.lastUnlockedReward != null) {
+    final reward = lp.lastUnlockedReward;
+    if (lp.hasUncelebratedReward && reward != null) {
       _shownAutoPopup = true;
-      _showRewardUnlockedModal(lp.lastUnlockedReward!, markCelebrated: true);
+      _showRewardUnlocked(reward, markCelebrated: true);
     }
   }
 
-  String _money(double v) => '£${v.toStringAsFixed(2)}';
-  String _shortDate(DateTime d) => DateFormat('d MMM').format(d);
-  String _fullDate(DateTime d) => DateFormat('d MMM yyyy').format(d);
-
-  void _showRewardUnlockedModal(LoyaltyRewardRecord reward, {bool markCelebrated = false}) {
+  /// Full-screen "Reward unlocked!" page (dark green, like the mockup).
+  void _showRewardUnlocked(LoyaltyRewardRecord reward, {bool markCelebrated = false}) {
     if (markCelebrated) {
       context.read<LoyaltyProvider>().markRewardCelebrated(reward.round);
     }
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        margin: const EdgeInsets.fromLTRB(12, 40, 12, 16),
-        padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0B3224), Color(0xFF13523B)],
-          ),
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 30, offset: const Offset(0, 14)),
-          ],
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        opaque: true,
+        transitionDuration: const Duration(milliseconds: 380),
+        reverseTransitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (ctx, _, __) => _RewardUnlockedPage(
+          reward: reward,
+          onSeeRewards: () {
+            Navigator.of(ctx).pop();
+            if (mounted) setState(() => _tabIndex = 1);
+          },
+          onBack: () {
+            Navigator.of(ctx).pop();
+            if (mounted) setState(() => _tabIndex = 0);
+          },
         ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: _mint.withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: _mint.withValues(alpha: 0.6), width: 2),
-                  ),
-                  child: const Icon(Icons.workspace_premium_rounded, color: _gold, size: 32),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Reward Unlocked!',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _money(reward.creditEarned),
-                  style: GoogleFonts.plusJakartaSans(fontSize: 42, fontWeight: FontWeight.w900, color: _gold, height: 1.05),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Free Cleaning Credit Added to Your Pass',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white70),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('ROUND ${reward.round} QUALIFYING ORDERS',
-                          style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w800, color: _muted, letterSpacing: 0.6)),
-                      const SizedBox(height: 10),
-                      for (final o in reward.orders)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '#${o.orderId} · ${_shortDate(o.date)}',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 13, color: _ink, fontWeight: FontWeight.w600),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              Text(_money(o.paidAmount), style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: _ink)),
-                            ],
-                          ),
-                        ),
-                      const Divider(height: 18, color: Color(0xFFE2E8F0)),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Total paid across 5 orders', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: _muted)),
-                          Text(_money(reward.totalSpent), style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w800, color: _ink)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                        decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(10)),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Average credit (${_money(reward.totalSpent)} ÷ 5)', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700, color: _emerald)),
-                            Text(_money(reward.creditEarned), style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w900, color: _emerald)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: FilledButton(
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      setState(() => _tabIndex = 1);
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _gold,
-                      foregroundColor: _navyDark,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: Text('View & Redeem Credit', style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800)),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text('Back to Loyalty Pass', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white70)),
-                ),
-              ],
+        transitionsBuilder: (ctx, anim, _, child) {
+          final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(curved),
+              child: child,
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -183,683 +103,556 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   Widget build(BuildContext context) {
     final lp = context.watch<LoyaltyProvider>();
     final user = context.watch<UserProvider>();
-    final fullName = user.fullName.isNotEmpty
-        ? user.fullName
-        : (user.firstName.isNotEmpty ? user.firstName : 'Valued Customer');
+    final firstName = user.firstName.isNotEmpty
+        ? user.firstName
+        : (user.fullName.isNotEmpty ? user.fullName.split(' ').first : '');
 
     if (lp.hasUncelebratedReward && !_shownAutoPopup) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowUnlockSheet());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowUnlockPage());
     }
 
+    final Widget tab = switch (_tabIndex) {
+      0 => _buildMyCardTab(lp),
+      1 => _buildRewardsTab(lp),
+      _ => _buildHowItWorksTab(),
+    };
+
     return Scaffold(
-      backgroundColor: _canvas,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-        slivers: [
-          // ── Sapphire Header + Digital Wallet Pass ──
-          SliverToBoxAdapter(
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF2874F0), _royalBlue, _navyDark],
-                ),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-              ),
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 500),
-                      child: Column(
-                        children: [
-                          // Top Bar
-                          Row(
-                            children: [
-                              InkWell(
-                                onTap: () => Navigator.of(context).pop(),
-                                borderRadius: BorderRadius.circular(999),
-                                child: Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.arrow_back_ios_new_rounded, size: 17, color: Colors.white),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Loyalty Card',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-                                ),
-                                child: Text(
-                                  'PASS #${lp.cardNumber}',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-
-                          // Wallet Pass Card
-                          _buildWalletPassCard(lp, fullName),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── Segmented Pill Switcher & Active Tab Body ──
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 36),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 500),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildSegmentedTabs(),
-                      const SizedBox(height: 18),
-                      if (_tabIndex == 0)
-                        _buildOverviewTab(lp)
-                      else if (_tabIndex == 1)
-                        _buildRewardsTab(lp)
-                      else
-                        _buildHowItWorksTab(),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Luxury dark-navy / obsidian wallet card — completely overflow-safe at any phone width.
-  Widget _buildWalletPassCard(LoyaltyProvider lp, String fullName) {
-    final bool hasCredit = lp.availableCredit > 0;
-    final int count = lp.currentCount.clamp(0, 5);
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0A1638), Color(0xFF0F2D5E), Color(0xFF0E4335)],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 24, offset: const Offset(0, 14)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Brand row
-          Row(
-            children: [
-              RichText(
-                text: TextSpan(
-                  style: GoogleFonts.satisfy(fontSize: 21, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
-                  children: const [
-                    TextSpan(text: 'Dryclean', style: TextStyle(color: Color(0xFF4ADE80))),
-                    TextSpan(text: 'Plus+', style: TextStyle(color: Color(0xFFF87171))),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _gold.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: _gold.withValues(alpha: 0.45)),
-                ),
-                child: Text(
-                  'ROUND ${lp.activeRound}',
-                  style: GoogleFonts.plusJakartaSans(fontSize: 10.5, fontWeight: FontWeight.w800, color: _gold, letterSpacing: 0.6),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          // Big Progress Stat Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$count of 5 orders',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      count == 0
-                          ? 'Complete 5 paid orders for free average credit'
-                          : '${lp.ordersRemaining} more order${lp.ordersRemaining == 1 ? '' : 's'} to unlock reward',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w500, color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+      backgroundColor: _C.canvas,
+      bottomNavigationBar: _buildBottomBar(),
+      body: SafeArea(
+        bottom: false,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Free Credit', style: GoogleFonts.plusJakartaSans(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white60)),
-                  Text(
-                    _money(lp.availableCredit),
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: hasCredit ? const Color(0xFF4ADE80) : Colors.white,
-                    ),
+                  _buildHeader(lp, firstName),
+                  const SizedBox(height: 16),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    child: KeyedSubtree(key: ValueKey(_tabIndex), child: tab),
                   ),
                 ],
               ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          // Clean 5-Node Progress Rail + Bonus Star
-          Row(
-            children: [
-              for (int i = 0; i < 5; i++) ...[
-                Expanded(
-                  child: _PassNode(
-                    step: i + 1,
-                    done: i < count,
-                    active: i == count,
-                  ),
-                ),
-                if (i < 4)
-                  Expanded(
-                    flex: 1,
-                    child: Container(
-                      height: 2.5,
-                      color: i < count - 1
-                          ? const Color(0xFF4ADE80)
-                          : Colors.white.withValues(alpha: 0.18),
-                    ),
-                  ),
-              ],
-              const SizedBox(width: 8),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: _gold,
-                  shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: _gold.withValues(alpha: 0.35), blurRadius: 10)],
-                ),
-                child: const Icon(Icons.card_giftcard_rounded, size: 17, color: _navyDark),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-
-          // Sleek Glass Summary Strip inside Wallet Pass
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('CARDHOLDER', style: GoogleFonts.plusJakartaSans(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white60, letterSpacing: 0.6)),
-                      const SizedBox(height: 2),
-                      Text(fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
-                    ],
-                  ),
-                ),
-                Container(width: 1, height: 28, color: Colors.white.withValues(alpha: 0.16)),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('NEXT CREDIT BUILDING', style: GoogleFonts.plusJakartaSans(fontSize: 9.5, fontWeight: FontWeight.w700, color: Colors.white60, letterSpacing: 0.6)),
-                    const SizedBox(height: 2),
-                    Text(_money(lp.nextRewardBuilding), style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w900, color: _gold)),
-                  ],
-                ),
-              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildSegmentedTabs() {
-    const labels = ['My Card', 'Rewards', 'How It Works'];
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
-      child: Row(
-        children: [
-          for (int i = 0; i < labels.length; i++)
-            Expanded(
-              child: GestureDetector(
-                onTap: () => setState(() => _tabIndex = i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  decoration: BoxDecoration(
-                    color: _tabIndex == i ? _navyDark : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    labels[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: _tabIndex == i ? Colors.white : _muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+  // ───────────────────────────── Header ─────────────────────────────
+  String _title(LoyaltyProvider lp, String firstName) {
+    switch (_tabIndex) {
+      case 1:
+        return 'My rewards';
+      case 2:
+        return 'How it works';
+      default:
+        final hi = firstName.isEmpty ? 'Hi there' : 'Hi $firstName';
+        final n = lp.ordersRemaining;
+        if (lp.availableCredit > 0 && lp.currentCount == 0) return '$hi, your free credit is ready';
+        return '$hi, $n order${n == 1 ? '' : 's'} to go';
+    }
   }
 
-  // ── Tab 0: Clean 5-Step Stamp Timeline + Live Building Metrics ──────────────
-  Widget _buildOverviewTab(LoyaltyProvider lp) {
+  Widget _buildHeader(LoyaltyProvider lp, String firstName) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Metrics Row (Spent & Average)
         Row(
           children: [
-            Expanded(
-              child: _MetricTile(
-                label: 'Spent this round',
-                value: _money(lp.currentTotalPaid),
-                sub: 'Adds 20p per £1 spent',
-                icon: Icons.payments_outlined,
-                accent: _royalBlue,
-              ),
+            _RoundIconButton(
+              icon: Icons.arrow_back_ios_new_rounded,
+              onTap: () => Navigator.of(context).maybePop(),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _MetricTile(
-                label: 'Avg. order value',
-                value: _money(lp.averageOrderSoFar),
-                sub: '${lp.currentCount} qualifying order${lp.currentCount == 1 ? '' : 's'}',
-                icon: Icons.trending_up_rounded,
-                accent: _emerald,
+            const SizedBox(width: 10),
+            const _DcLogo(size: 30),
+            const SizedBox(width: 8),
+            Text('DrycleanPlus', style: _ts(18, FontWeight.w800, _C.green)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: _C.line),
               ),
+              child: Text('Card ${lp.cardNumber}', style: _ts(12, FontWeight.w700, _C.green)),
             ),
           ],
         ),
-        const SizedBox(height: 16),
-
-        // 5-Step Clean Stamp Tracker Card
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 6))],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Round ${lp.activeRound} Stamps', style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
-                  Text('${lp.currentCount}/5 Complete', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: _royalBlue)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              for (int i = 0; i < 5; i++) ...[
-                _StampTimelineRow(
-                  step: i + 1,
-                  entry: i < lp.currentRoundOrders.length ? lp.currentRoundOrders[i] : null,
-                  isNext: i == lp.currentRoundOrders.length,
-                  money: _money,
-                  shortDate: _shortDate,
-                ),
-                if (i < 4) const Divider(height: 18, color: Color(0xFFF1F5F9)),
-              ],
-              const Divider(height: 22, color: Color(0xFFE2E8F0)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.card_giftcard_rounded, color: _emerald, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '5th order reward (${_money(lp.currentTotalPaid)} ÷ 5)',
-                        style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: _emerald),
-                      ),
-                    ),
-                    Text(
-                      _money(lp.nextRewardBuilding),
-                      style: GoogleFonts.plusJakartaSans(fontSize: 15.5, fontWeight: FontWeight.w900, color: _emerald),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Available Credit Callout
-        if (lp.availableCredit > 0)
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF0E3E2C), Color(0xFF17664B)]),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Free Cleaning Credit Ready', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white70)),
-                      const SizedBox(height: 2),
-                      Text(_money(lp.availableCredit), style: GoogleFonts.plusJakartaSans(fontSize: 26, fontWeight: FontWeight.w900, color: _gold)),
-                    ],
-                  ),
-                ),
-                FilledButton(
-                  onPressed: () => setState(() => _tabIndex = 1),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: _emerald,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: Text('Redeem', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800)),
-                ),
-              ],
-            ),
-          ),
+        const SizedBox(height: 18),
+        Text(_title(lp, firstName), style: _ts(24, FontWeight.w800, _C.ink, height: 1.2)),
       ],
     );
   }
 
-  // ── Tab 1: Rewards & History ───────────────────────────────────────────────
-  Widget _buildRewardsTab(LoyaltyProvider lp) {
+  // ───────────────────────────── Tab 1 · My card ─────────────────────────────
+  Widget _buildMyCardTab(LoyaltyProvider lp) {
+    final recent = <LoyaltyOrderEntry>[
+      ...lp.currentRoundOrders.reversed,
+      ...lp.rewardHistory.expand((r) => r.orders.reversed),
+    ].take(3).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF0E3E2C), Color(0xFF155E44)]),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: [BoxShadow(color: const Color(0xFF0E3E2C).withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8))],
+        _buildProgressCard(lp),
+        const SizedBox(height: 12),
+        _buildNextRewardCard(lp),
+        if (lp.availableCredit > 0) ...[
+          const SizedBox(height: 12),
+          _buildCreditReadyBanner(lp),
+        ],
+        const SizedBox(height: 22),
+        Text('Recent orders', style: _ts(17, FontWeight.w800, _C.ink)),
+        const SizedBox(height: 10),
+        _buildRecentOrders(recent),
+      ],
+    );
+  }
+
+  /// Sky-blue card: "3 of 5 orders" + the five stamps and the FREE gift.
+  Widget _buildProgressCard(LoyaltyProvider lp) {
+    final count = lp.currentCount.clamp(0, 5);
+    final orders = lp.currentRoundOrders;
+
+    return _BrandCard(
+      color: _C.sky,
+      bubbleColor: Colors.white,
+      bubbleOpacity: 0.32,
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Row(
+              children: [
+                Expanded(child: Text('$count of 5 orders', style: _ts(20, FontWeight.w800, _C.green))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                  child: Text('Round ${lp.activeRound}', style: _ts(12, FontWeight.w800, _C.green)),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(height: 18),
+          LayoutBuilder(
+            builder: (context, c) {
+              final slot = c.maxWidth / 6;
+              final d = math.min(46.0, slot - 8);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (int i = 0; i < 5; i++)
+                    Expanded(
+                      child: _StampItem(
+                        step: i + 1,
+                        diameter: d,
+                        entry: i < orders.length ? orders[i] : null,
+                        isNext: i == orders.length,
+                      ),
+                    ),
+                  Expanded(child: _GiftStamp(diameter: d)),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNextRewardCard(LoyaltyProvider lp) {
+    final count = lp.currentCount.clamp(0, 5);
+    return _Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Next reward so far', style: _ts(14, FontWeight.w600, _C.muted))),
+              Text(_money(lp.nextRewardBuilding), style: _ts(28, FontWeight.w900, _C.green)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _SegmentBar(filled: count, fillColor: _C.green, emptyColor: const Color(0xFFE3EBF3)),
+          const SizedBox(height: 10),
+          Text(
+            count == 0
+                ? 'Complete and pay your first order to start building credit.'
+                : '${_money(lp.currentTotalPaid)} spent. Every £1 you pay adds 20p. Your average order is ${_money(lp.averageOrderSoFar)}.',
+            style: _ts(12, FontWeight.w500, _C.muted, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCreditReadyBanner(LoyaltyProvider lp) {
+    return GestureDetector(
+      onTap: () => setState(() => _tabIndex = 1),
+      child: _BrandCard(
+        color: _C.green,
+        bubbleColor: Colors.white,
+        bubbleOpacity: 0.10,
+        radius: 18,
+        padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Free credit ready to use', style: _ts(12.5, FontWeight.w600, Colors.white70)),
+                  const SizedBox(height: 2),
+                  Text(_money(lp.availableCredit), style: _ts(30, FontWeight.w900, Colors.white)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(color: _C.lime, borderRadius: BorderRadius.circular(999)),
+              child: Text('View', style: _ts(14, FontWeight.w800, _C.green)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentOrders(List<LoyaltyOrderEntry> recent) {
+    if (recent.isEmpty) {
+      return _Panel(
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: const BoxDecoration(color: Color(0xFFE6F5FD), shape: BoxShape.circle),
+              child: const Icon(Icons.local_laundry_service_outlined, color: Color(0xFF1B8FC4), size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Place an order. Once it is completed and paid, it shows up here and fills your card.',
+                style: _ts(13, FontWeight.w500, _C.muted, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return _Panel(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Column(
+        children: [
+          for (int i = 0; i < recent.length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Order #${recent[i].orderId}', style: _ts(14, FontWeight.w700, _C.ink)),
+                        const SizedBox(height: 2),
+                        Text('${_shortDate(recent[i].date)} · Completed, paid', style: _ts(11.5, FontWeight.w500, _C.muted)),
+                      ],
+                    ),
+                  ),
+                  Text(_money(recent[i].paidAmount), style: _ts(15, FontWeight.w800, _C.ink)),
+                ],
+              ),
+            ),
+            if (i < recent.length - 1) const Divider(height: 1, color: _C.line),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ───────────────────────────── Tab 2 · Rewards ─────────────────────────────
+  Widget _buildRewardsTab(LoyaltyProvider lp) {
+    final hasCredit = lp.availableCredit > 0;
+    final latest = lp.rewardHistory.isNotEmpty ? lp.rewardHistory.first : null;
+    final count = lp.currentCount.clamp(0, 5);
+    final remaining = lp.ordersRemaining;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Available credit
+        _BrandCard(
+          color: _C.green,
+          bubbleColor: Colors.white,
+          bubbleOpacity: 0.12,
+          radius: 22,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Available Free Credit', style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white70)),
-                  const Icon(Icons.verified_rounded, color: _gold, size: 20),
-                ],
-              ),
+              Text('Available free credit', style: _ts(14, FontWeight.w600, Colors.white70)),
               const SizedBox(height: 4),
-              Text(_money(lp.availableCredit), style: GoogleFonts.plusJakartaSans(fontSize: 38, fontWeight: FontWeight.w900, color: Colors.white)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(_money(lp.availableCredit), style: _ts(48, FontWeight.w900, Colors.white, height: 1.1)),
+              ),
               const SizedBox(height: 4),
               Text(
-                lp.rewardHistory.isNotEmpty
-                    ? 'Latest unlocked: Round ${lp.rewardHistory.first.round} on ${_fullDate(lp.rewardHistory.first.unlockedAt)}'
-                    : 'Reach 5 completed & paid orders to unlock credit automatically',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: Colors.white70),
+                latest != null
+                    ? 'From Round ${latest.round} · earned ${_fullDate(latest.unlockedAt)}'
+                    : 'Complete 5 paid orders to unlock your first credit',
+                style: _ts(12.5, FontWeight.w500, Colors.white70),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
-                height: 48,
+                height: 50,
                 child: FilledButton(
-                  onPressed: lp.availableCredit > 0
+                  onPressed: hasCredit
                       ? () {
                           lp.setUseCreditInCheckout(true);
                           Navigator.of(context).pushNamed('/service_selection');
                         }
                       : null,
                   style: FilledButton.styleFrom(
-                    backgroundColor: _gold,
-                    disabledBackgroundColor: Colors.white.withValues(alpha: 0.16),
-                    foregroundColor: _navyDark,
-                    disabledForegroundColor: Colors.white60,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    backgroundColor: Colors.white,
+                    foregroundColor: _C.green,
+                    disabledBackgroundColor: Colors.white.withValues(alpha: 0.14),
+                    disabledForegroundColor: Colors.white54,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   child: Text(
-                    lp.availableCredit > 0 ? 'Apply at Checkout on Next Order' : 'No Credit Available Yet',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800),
+                    hasCredit ? 'Choose it at checkout on your next order' : 'No credit available yet',
+                    textAlign: TextAlign.center,
+                    style: _ts(14, FontWeight.w800, hasCredit ? _C.green : Colors.white54),
                   ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
 
-        Text('Reward History', style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: _ink)),
+        // Current round
+        _BrandCard(
+          color: _C.sky,
+          bubbleColor: Colors.white,
+          bubbleOpacity: 0.32,
+          radius: 22,
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Round ${lp.activeRound} reward', style: _ts(16, FontWeight.w800, _C.green)),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$count of 5 orders · $remaining to go',
+                          style: _ts(12.5, FontWeight.w600, _C.green.withValues(alpha: 0.8)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(_money(lp.nextRewardBuilding), style: _ts(26, FontWeight.w900, _C.green)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _SegmentBar(filled: count, fillColor: _C.green, emptyColor: Colors.white),
+              const SizedBox(height: 10),
+              Text(
+                'Unlocks when order 5 is completed and paid. The amount grows with each order.',
+                style: _ts(12, FontWeight.w500, _C.green.withValues(alpha: 0.85), height: 1.4),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        Text('Reward history', style: _ts(17, FontWeight.w800, _C.ink)),
         const SizedBox(height: 10),
         if (lp.rewardHistory.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+          _Panel(
             child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
-                  decoration: const BoxDecoration(color: Color(0xFFEFF6FF), shape: BoxShape.circle),
-                  child: const Icon(Icons.history_rounded, color: _royalBlue),
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(color: Color(0xFFE6F5FD), shape: BoxShape.circle),
+                  child: const Icon(Icons.history_rounded, color: Color(0xFF1B8FC4), size: 22),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Your completed 5-order rounds and earned free credit will appear here automatically.',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 13, color: _muted, height: 1.4),
+                    'Finish a round of 5 orders and your free credit is added here automatically.',
+                    style: _ts(13, FontWeight.w500, _C.muted, height: 1.4),
                   ),
                 ),
               ],
             ),
           )
         else
-          for (final rec in lp.rewardHistory) _buildHistoryTile(rec),
+          for (int i = 0; i < lp.rewardHistory.length; i++)
+            _buildHistoryTile(lp.rewardHistory[i], showUnused: i == 0 && hasCredit),
       ],
     );
   }
 
-  Widget _buildHistoryTile(LoyaltyRewardRecord rec) {
+  Widget _buildHistoryTile(LoyaltyRewardRecord rec, {required bool showUnused}) {
     final expanded = _expandedRounds.contains(rec.round);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(color: Color(0xFFECFDF5), shape: BoxShape.circle),
-                child: const Icon(Icons.card_giftcard_rounded, color: _emerald, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Round ${rec.round} Reward', style: GoogleFonts.plusJakartaSans(fontSize: 14.5, fontWeight: FontWeight.w800, color: _ink)),
-                    Text('${_shortDate(rec.unlockedAt)} · 5 orders · ${_money(rec.totalSpent)} paid', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: _muted)),
-                  ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Round ${rec.round} reward', style: _ts(15, FontWeight.w800, _C.ink)),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_shortDate(rec.unlockedAt)} · 5 orders · ${_money(rec.totalSpent)} paid',
+                        style: _ts(12, FontWeight.w500, _C.muted),
+                      ),
+                      if (showUnused) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(color: _C.limeSoft, borderRadius: BorderRadius.circular(999)),
+                          child: Text('Not used yet', style: _ts(10.5, FontWeight.w700, _C.green)),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-              Text('+${_money(rec.creditEarned)}', style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w900, color: _emerald)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          InkWell(
-            onTap: () {
-              setState(() {
+                Text('+${_money(rec.creditEarned)}', style: _ts(18, FontWeight.w900, _C.green)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => setState(() {
                 if (expanded) {
                   _expandedRounds.remove(rec.round);
                 } else {
                   _expandedRounds.add(rec.round);
                 }
-              });
-            },
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10)),
-              alignment: Alignment.center,
-              child: Text(
-                expanded ? 'Hide 5 orders' : 'Show the 5 qualifying orders',
-                style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700, color: _royalBlue),
+              }),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _C.green,
+                side: const BorderSide(color: _C.green, width: 1.3),
+                minimumSize: const Size.fromHeight(44),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
+              child: Text(expanded ? 'Hide the 5 orders' : 'Show the 5 orders', style: _ts(13.5, FontWeight.w700, _C.green)),
             ),
-          ),
-          if (expanded) ...[
-            const SizedBox(height: 10),
-            for (final o in rec.orders)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
+            if (expanded) ...[
+              const SizedBox(height: 10),
+              for (final o in rec.orders)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text('#${o.orderId} · ${_shortDate(o.date)}', style: _ts(13, FontWeight.w500, _C.muted))),
+                      Text(_money(o.paidAmount), style: _ts(13, FontWeight.w800, _C.ink)),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: _C.limeSoft, borderRadius: BorderRadius.circular(10)),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('#${o.orderId} · ${_shortDate(o.date)}', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: _muted)),
-                    Text(_money(o.paidAmount), style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: _ink)),
+                    Expanded(child: Text('${_money(rec.totalSpent)} ÷ 5', style: _ts(13, FontWeight.w700, _C.green))),
+                    Text(_money(rec.creditEarned), style: _ts(15, FontWeight.w900, _C.green)),
                   ],
                 ),
               ),
-            const Divider(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('${_money(rec.totalSpent)} ÷ 5', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700, color: _emerald)),
-                Text('${_money(rec.creditEarned)} credit', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w900, color: _emerald)),
-              ],
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 
-  // ── Tab 2: How It Works ────────────────────────────────────────────────────
+  // ───────────────────────────── Tab 3 · How it works ─────────────────────────────
   Widget _buildHowItWorksTab() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.04), blurRadius: 14, offset: const Offset(0, 4))],
-          ),
+        _Panel(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
           child: Column(
             children: [
-              _guideStep(1, 'Order as usual', 'Each completed and paid order counts automatically toward your loyalty card.'),
-              const Divider(height: 22, color: Color(0xFFF1F5F9)),
-              _guideStep(2, 'Collect 5 qualifying orders', 'Watch your live card fill up order by order in real time.'),
-              const Divider(height: 22, color: Color(0xFFF1F5F9)),
-              _guideStep(3, 'Get the average FREE', 'Receive free cleaning credit equal to the average spend of all 5 orders.'),
+              _guideStep(1, 'Order as usual', 'Each completed and paid order is added to your card automatically.'),
+              const Divider(height: 24, color: _C.line),
+              _guideStep(2, 'Reach 5 orders', 'Watch your progress and reward grow in the app.'),
+              const Divider(height: 24, color: _C.line),
+              _guideStep(3, 'Get free credit', 'You receive the average value of those 5 orders. Then a new round starts.', lime: true),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_navyDark, _navyMid]),
-            borderRadius: BorderRadius.circular(20),
-          ),
+        const SizedBox(height: 12),
+        _BrandCard(
+          color: _C.sky,
+          bubbleColor: Colors.white,
+          bubbleOpacity: 0.32,
+          radius: 20,
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
           child: Column(
             children: [
-              Text('EXAMPLE', style: GoogleFonts.plusJakartaSans(fontSize: 10.5, fontWeight: FontWeight.w800, color: _gold, letterSpacing: 1)),
-              const SizedBox(height: 6),
-              Text('Spend £150 across 5 paid orders', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
-              const SizedBox(height: 10),
+              Text('Example', style: _ts(12.5, FontWeight.w800, _C.green)),
+              const SizedBox(height: 4),
+              Text('You spend £150.00 across 5 orders', style: _ts(14, FontWeight.w600, _C.green)),
+              const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
-                child: Text('£150 ÷ 5 = £30.00 FREE', style: GoogleFonts.plusJakartaSans(fontSize: 19, fontWeight: FontWeight.w900, color: _gold)),
+                padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 10),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                child: Text('£150 ÷ 5 = £30', style: _ts(24, FontWeight.w900, _C.green)),
               ),
+              const SizedBox(height: 10),
+              Text('£30.00 free cleaning credit', style: _ts(13.5, FontWeight.w800, _C.green)),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+        const SizedBox(height: 12),
+        _Panel(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('What Counts', style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: _ink)),
-              const SizedBox(height: 12),
-              _ruleRow(true, 'Orders that are both completed (delivered) and paid'),
-              const SizedBox(height: 10),
-              _ruleRow(true, 'Only the amount you pay yourself'),
-              const SizedBox(height: 10),
-              _ruleRow(false, 'Cancelled or unpaid orders do not count'),
-              const SizedBox(height: 10),
-              _ruleRow(false, 'Any portion paid using free credit does not count'),
+              Text('What counts', style: _ts(16, FontWeight.w800, _C.ink)),
+              const SizedBox(height: 14),
+              _ruleRow(true, 'Orders that are both completed and paid'),
+              const SizedBox(height: 11),
+              _ruleRow(true, 'The amount you pay yourself'),
+              const SizedBox(height: 11),
+              _ruleRow(false, 'Cancelled or refunded orders do not count'),
+              const SizedBox(height: 11),
+              _ruleRow(false, 'Any part paid with free credit does not count'),
             ],
           ),
         ),
@@ -867,25 +660,25 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     );
   }
 
-  Widget _guideStep(int n, String title, String sub) {
+  Widget _guideStep(int n, String title, String sub, {bool lime = false}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 30,
-          height: 30,
-          decoration: const BoxDecoration(color: _navyDark, shape: BoxShape.circle),
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(color: lime ? _C.lime : _C.green, shape: BoxShape.circle),
           alignment: Alignment.center,
-          child: Text('$n', style: GoogleFonts.plusJakartaSans(fontSize: 13.5, fontWeight: FontWeight.w800, color: _gold)),
+          child: Text('$n', style: _ts(14, FontWeight.w800, lime ? _C.green : Colors.white)),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: GoogleFonts.plusJakartaSans(fontSize: 14.5, fontWeight: FontWeight.w800, color: _ink)),
+              Text(title, style: _ts(15, FontWeight.w800, _C.ink)),
               const SizedBox(height: 2),
-              Text(sub, style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: _muted, height: 1.45)),
+              Text(sub, style: _ts(12.5, FontWeight.w500, _C.muted, height: 1.45)),
             ],
           ),
         ),
@@ -895,192 +688,614 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
 
   Widget _ruleRow(bool ok, String text) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           width: 22,
           height: 22,
-          decoration: BoxDecoration(
-            color: ok ? const Color(0xFFDCFCE7) : const Color(0xFFF1F5F9),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(ok ? Icons.check_rounded : Icons.close_rounded, size: 14, color: ok ? _emerald : _muted),
+          decoration: BoxDecoration(color: ok ? _C.lime : const Color(0xFFE3EAF2), shape: BoxShape.circle),
+          child: Icon(ok ? Icons.check_rounded : Icons.close_rounded, size: 14, color: ok ? Colors.white : _C.muted),
         ),
         const SizedBox(width: 10),
-        Expanded(child: Text(text, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: _ink))),
+        Expanded(child: Text(text, style: _ts(13.5, FontWeight.w600, _C.ink))),
       ],
     );
   }
-}
 
-class _PassNode extends StatelessWidget {
-  final int step;
-  final bool done;
-  final bool active;
-  const _PassNode({required this.step, required this.done, required this.active});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: done
-              ? const Color(0xFF22C55E)
-              : active
-                  ? Colors.white.withValues(alpha: 0.22)
-                  : Colors.white.withValues(alpha: 0.08),
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: done
-                ? const Color(0xFF4ADE80)
-                : active
-                    ? const Color(0xFFFFC73A)
-                    : Colors.white.withValues(alpha: 0.25),
-            width: active ? 2 : 1.2,
+  // ───────────────────────────── Bottom bar ─────────────────────────────
+  Widget _buildBottomBar() {
+    final items = <(IconData, String)>[
+      (Icons.credit_card_rounded, 'My card'),
+      (Icons.card_giftcard_rounded, 'Rewards'),
+      (Icons.help_outline_rounded, 'How it works'),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [BoxShadow(color: _C.ink.withValues(alpha: 0.07), blurRadius: 18, offset: const Offset(0, -4))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(
+            children: [
+              for (int i = 0; i < items.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _tabIndex = i),
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _tabIndex == i ? _C.limeSoft : Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(items[i].$1, size: 22, color: _tabIndex == i ? _C.green : _C.muted),
+                            const SizedBox(height: 2),
+                            Text(
+                              items[i].$2,
+                              maxLines: 1,
+                              style: _ts(11, _tabIndex == i ? FontWeight.w800 : FontWeight.w600, _tabIndex == i ? _C.green : _C.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-        alignment: Alignment.center,
-        child: done
-            ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-            : Text(
-                '$step',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: active ? const Color(0xFFFFC73A) : Colors.white70,
-                ),
-              ),
       ),
     );
   }
 }
 
-class _MetricTile extends StatelessWidget {
-  final String label, value, sub;
-  final IconData icon;
-  final Color accent;
-  const _MetricTile({required this.label, required this.value, required this.sub, required this.icon, required this.accent});
+// ─────────────────────────────────────────────────────────────────────────────
+// Full-screen "Reward unlocked!" page
+// ─────────────────────────────────────────────────────────────────────────────
+class _RewardUnlockedPage extends StatelessWidget {
+  final LoyaltyRewardRecord reward;
+  final VoidCallback onSeeRewards;
+  final VoidCallback onBack;
+  const _RewardUnlockedPage({required this.reward, required this.onSeeRewards, required this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) onBack();
+      },
+      child: Scaffold(
+        backgroundColor: _C.green,
+        body: Stack(
+          children: [
+            const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ConfettiPainter()))),
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            child: Column(
+                              children: [
+                                const SizedBox(height: 32),
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween(begin: 0.6, end: 1.0),
+                                  duration: const Duration(milliseconds: 800),
+                                  curve: Curves.elasticOut,
+                                  builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                                  child: Container(
+                                    width: 88,
+                                    height: 88,
+                                    decoration: BoxDecoration(
+                                      color: _C.greenMid,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 3),
+                                    ),
+                                    child: const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 44),
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                Text('Reward unlocked!', style: _ts(22, FontWeight.w700, Colors.white)),
+                                const SizedBox(height: 2),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _money(reward.creditEarned),
+                                    style: _ts(68, FontWeight.w900, _C.lime, height: 1.1),
+                                  ),
+                                ),
+                                Text('free cleaning credit', style: _ts(15, FontWeight.w500, Colors.white70)),
+                                const SizedBox(height: 22),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Your 5 orders', style: _ts(13, FontWeight.w700, _C.muted)),
+                                      const SizedBox(height: 8),
+                                      for (final o in reward.orders)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 5),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  '#${o.orderId} · ${_shortDate(o.date)}',
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: _ts(14, FontWeight.w500, _C.ink),
+                                                ),
+                                              ),
+                                              Text(_money(o.paidAmount), style: _ts(14, FontWeight.w700, _C.ink)),
+                                            ],
+                                          ),
+                                        ),
+                                      const SizedBox(height: 8),
+                                      const _DashedLine(color: Color(0xFFB8C4D0)),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          Expanded(child: Text('Total paid', style: _ts(14, FontWeight.w800, _C.ink))),
+                                          Text(_money(reward.totalSpent), style: _ts(15, FontWeight.w900, _C.ink)),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                                        decoration: BoxDecoration(color: const Color(0xFFD3EFBD), borderRadius: BorderRadius.circular(10)),
+                                        child: Row(
+                                          children: [
+                                            Expanded(child: Text('${_money(reward.totalSpent)} ÷ 5', style: _ts(14, FontWeight.w700, _C.green))),
+                                            Text(_money(reward.creditEarned), style: _ts(17, FontWeight.w900, _C.green)),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: FilledButton(
+                            onPressed: onSeeRewards,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _C.lime,
+                              foregroundColor: _C.green,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                            ),
+                            child: Text('See my rewards', style: _ts(16, FontWeight.w800, _C.green)),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextButton(
+                          onPressed: onBack,
+                          child: Text('Back to my card', style: _ts(14, FontWeight.w600, Colors.white)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reusable building blocks
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// DC+ brand mark.
+class _DcLogo extends StatelessWidget {
+  final double size;
+  const _DcLogo({required this.size});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(15),
+      height: size,
+      padding: EdgeInsets.symmetric(horizontal: size * 0.26),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [BoxShadow(color: const Color(0xFF0F172A).withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
+        color: _C.green,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(size * 0.52),
+          topRight: Radius.circular(size * 0.40),
+          bottomRight: Radius.circular(size * 0.22),
+          bottomLeft: Radius.circular(size * 0.52),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 16, color: accent),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w700, color: const Color(0xFF64748B))),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(value, style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w900, color: const Color(0xFF0F172A))),
-          const SizedBox(height: 2),
-          Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w500, color: const Color(0xFF64748B))),
+          Text('DC', style: _ts(size * 0.42, FontWeight.w900, Colors.white, height: 1)),
+          Text('+', style: _ts(size * 0.46, FontWeight.w900, _C.logoRed, height: 1)),
         ],
       ),
     );
   }
 }
 
-class _StampTimelineRow extends StatelessWidget {
-  final int step;
-  final LoyaltyOrderEntry? entry;
-  final bool isNext;
-  final String Function(double) money;
-  final String Function(DateTime) shortDate;
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _RoundIconButton({required this.icon, required this.onTap});
 
-  const _StampTimelineRow({
-    required this.step,
-    required this.entry,
-    required this.isNext,
-    required this.money,
-    required this.shortDate,
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: _C.line),
+        ),
+        child: Icon(icon, size: 16, color: _C.green),
+      ),
+    );
+  }
+}
+
+/// White rounded surface used for list/info blocks.
+class _Panel extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  const _Panel({required this.child, this.padding = const EdgeInsets.all(16)});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _C.line),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Coloured card with the soft "soap bubble" outlines from the mockups.
+class _BrandCard extends StatelessWidget {
+  final Color color;
+  final Color bubbleColor;
+  final double bubbleOpacity;
+  final double radius;
+  final EdgeInsets padding;
+  final Widget child;
+
+  const _BrandCard({
+    required this.color,
+    required this.bubbleColor,
+    required this.child,
+    this.bubbleOpacity = 0.2,
+    this.radius = 20,
+    this.padding = const EdgeInsets.all(16),
   });
 
   @override
   Widget build(BuildContext context) {
-    final done = entry != null;
+    return Container(
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _BubblePainter(bubbleColor.withValues(alpha: bubbleOpacity))),
+              ),
+            ),
+            Padding(padding: padding, child: child),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BubblePainter extends CustomPainter {
+  final Color color;
+  const _BubblePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = color;
+    final w = size.width, h = size.height, r = math.min(w, h);
+    canvas.drawCircle(Offset(w * 0.92, h * 0.06), r * 0.30, p);
+    canvas.drawCircle(Offset(w * 0.04, h * 0.96), r * 0.24, p);
+    canvas.drawCircle(Offset(w * 0.66, h * 1.0), r * 0.10, p);
+    canvas.drawCircle(Offset(w * 0.30, h * 0.0), r * 0.07, p);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BubblePainter old) => old.color != color;
+}
+
+/// 5-segment progress bar.
+class _SegmentBar extends StatelessWidget {
+  final int filled;
+  final Color fillColor;
+  final Color emptyColor;
+  const _SegmentBar({required this.filled, required this.fillColor, required this.emptyColor});
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: done
-                ? const Color(0xFFDCFCE7)
-                : isNext
-                    ? const Color(0xFFEFF6FF)
-                    : const Color(0xFFF8FAFC),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: done
-                  ? const Color(0xFF22C55E)
-                  : isNext
-                      ? const Color(0xFF1C61E4)
-                      : const Color(0xFFE2E8F0),
+        for (int i = 0; i < 5; i++)
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 350),
+              height: 8,
+              margin: EdgeInsets.only(right: i < 4 ? 5 : 0),
+              decoration: BoxDecoration(
+                color: i < filled ? fillColor : emptyColor,
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
           ),
-          alignment: Alignment.center,
-          child: done
-              ? const Icon(Icons.check_rounded, size: 18, color: Color(0xFF0E5A3E))
-              : Text(
-                  '$step',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: isNext ? const Color(0xFF1C61E4) : const Color(0xFF94A3B8),
+      ],
+    );
+  }
+}
+
+/// One stamp: done (check + amount), next (dashed, highlighted) or upcoming.
+class _StampItem extends StatelessWidget {
+  final int step;
+  final double diameter;
+  final LoyaltyOrderEntry? entry;
+  final bool isNext;
+  const _StampItem({required this.step, required this.diameter, required this.entry, required this.isNext});
+
+  @override
+  Widget build(BuildContext context) {
+    final done = entry != null;
+    final d = diameter;
+
+    Widget circle;
+    if (done) {
+      circle = Container(
+        width: d,
+        height: d,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(color: _C.green, width: 2.2),
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: d * 0.48,
+          height: d * 0.48,
+          decoration: const BoxDecoration(color: _C.lime, shape: BoxShape.circle),
+          child: Icon(Icons.check_rounded, size: d * 0.32, color: Colors.white),
+        ),
+      );
+    } else {
+      circle = CustomPaint(
+        painter: _DashedCirclePainter(
+          color: isNext ? _C.green : _C.green.withValues(alpha: 0.4),
+          fill: Colors.white.withValues(alpha: isNext ? 0.9 : 0.4),
+          width: isNext ? 2.2 : 1.8,
+        ),
+        child: SizedBox(
+          width: d,
+          height: d,
+          child: Center(
+            child: Text(
+              '$step',
+              style: _ts(d * 0.36, FontWeight.w800, isNext ? _C.green : _C.green.withValues(alpha: 0.5)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: d,
+          height: d,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              circle,
+              if (done)
+                Positioned(
+                  left: -3,
+                  top: -3,
+                  child: Container(
+                    width: 17,
+                    height: 17,
+                    decoration: const BoxDecoration(color: _C.green, shape: BoxShape.circle),
+                    alignment: Alignment.center,
+                    child: Text('$step', style: _ts(9.5, FontWeight.w800, Colors.white, height: 1)),
                   ),
                 ),
+            ],
+          ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 7),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            done ? _money(entry!.paidAmount) : (isNext ? 'Next' : ''),
+            style: _ts(10.5, done ? FontWeight.w800 : FontWeight.w700, _C.green),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The lime FREE gift at the end of the stamp row.
+class _GiftStamp extends StatelessWidget {
+  final double diameter;
+  const _GiftStamp({required this.diameter});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = diameter;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: d,
+          height: d,
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              Text(
-                done
-                    ? 'Order #${entry!.orderId}'
-                    : (isNext ? 'Order $step · Up next' : 'Order $step'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: done || isNext ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
+              Container(
+                width: d,
+                height: d,
+                decoration: BoxDecoration(
+                  color: _C.lime,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: _C.green, width: 2.2),
                 ),
+                child: Icon(Icons.card_giftcard_rounded, size: d * 0.5, color: Colors.white),
               ),
-              Text(
-                done
-                    ? '${shortDate(entry!.date)} · Completed & paid'
-                    : (isNext ? 'Completed & paid orders count here' : 'Pending future order'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11.5,
-                  color: const Color(0xFF64748B),
+              Positioned(
+                left: -3,
+                top: -3,
+                child: Container(
+                  width: 17,
+                  height: 17,
+                  decoration: const BoxDecoration(color: _C.green, shape: BoxShape.circle),
+                  child: const Icon(Icons.star_border_rounded, size: 11, color: Colors.white),
                 ),
               ),
             ],
           ),
         ),
-        if (done)
-          Text(
-            money(entry!.paidAmount),
-            style: GoogleFonts.plusJakartaSans(fontSize: 14.5, fontWeight: FontWeight.w900, color: const Color(0xFF0E5A3E)),
-          ),
+        const SizedBox(height: 7),
+        Text('FREE', style: _ts(10.5, FontWeight.w900, _C.green)),
       ],
     );
   }
+}
+
+class _DashedCirclePainter extends CustomPainter {
+  final Color color;
+  final Color fill;
+  final double width;
+  const _DashedCirclePainter({required this.color, required this.fill, required this.width});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawCircle(rect.center, size.shortestSide / 2, Paint()..color = fill);
+
+    final path = Path()..addOval(rect.deflate(width / 2));
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+    const dash = 4.5, gap = 3.5;
+    for (final metric in path.computeMetrics()) {
+      double dist = 0;
+      while (dist < metric.length) {
+        final end = math.min(dist + dash, metric.length);
+        canvas.drawPath(metric.extractPath(dist, end), paint);
+        dist += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedCirclePainter old) =>
+      old.color != color || old.fill != fill || old.width != width;
+}
+
+class _DashedLine extends StatelessWidget {
+  final Color color;
+  const _DashedLine({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (_, c) {
+        final n = (c.maxWidth / 8).floor();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(n, (_) => Container(width: 4, height: 1.4, color: color)),
+        );
+      },
+    );
+  }
+}
+
+/// Soft outlined circles + little dashes behind the "Reward unlocked!" page.
+class _ConfettiPainter extends CustomPainter {
+  const _ConfettiPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = Colors.white.withValues(alpha: 0.14);
+    canvas.drawCircle(Offset(w * 0.08, h * 0.10), w * 0.12, ring);
+    canvas.drawCircle(Offset(w * 0.93, h * 0.20), w * 0.09, ring);
+    canvas.drawCircle(Offset(w * 0.12, h * 0.46), w * 0.05, ring);
+    canvas.drawCircle(Offset(w * 0.90, h * 0.55), w * 0.14, ring);
+
+    final dashes = <(double, double, double, bool)>[
+      (0.22, 0.07, -0.7, true),
+      (0.74, 0.06, 0.8, false),
+      (0.84, 0.11, -0.3, true),
+      (0.14, 0.17, 0.6, false),
+      (0.30, 0.13, 0.2, false),
+      (0.66, 0.14, -0.9, true),
+      (0.90, 0.30, 0.5, false),
+      (0.08, 0.30, -0.5, true),
+    ];
+    for (final (dx, dy, angle, isLime) in dashes) {
+      final paint = Paint()
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round
+        ..color = isLime ? _C.lime : Colors.white.withValues(alpha: 0.7);
+      final c = Offset(w * dx, h * dy);
+      final v = Offset(math.cos(angle), math.sin(angle)) * 8;
+      canvas.drawLine(c - v, c + v, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter old) => false;
 }
