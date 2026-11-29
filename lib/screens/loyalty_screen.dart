@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -117,28 +118,47 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
       _ => _buildHowItWorksTab(),
     };
 
-    return Scaffold(
-      backgroundColor: _C.canvas,
-      bottomNavigationBar: _buildBottomBar(),
-      body: SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(lp, firstName),
-                  const SizedBox(height: 16),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    child: KeyedSubtree(key: ValueKey(_tabIndex), child: tab),
+    return Theme(
+      data: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: _C.canvas,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _C.green,
+          brightness: Brightness.light,
+          surface: Colors.white,
+        ),
+      ),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
+        child: Scaffold(
+          backgroundColor: _C.canvas,
+          bottomNavigationBar: _buildBottomBar(),
+          body: SafeArea(
+            bottom: false,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(lp, firstName),
+                      const SizedBox(height: 16),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        child: KeyedSubtree(key: ValueKey(_tabIndex), child: tab),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -772,8 +792,12 @@ class _RewardUnlockedPage extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) onBack();
       },
-      child: Scaffold(
-        backgroundColor: _C.green,
+      child: Theme(
+        data: ThemeData(useMaterial3: true, brightness: Brightness.dark),
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light,
+          child: Scaffold(
+            backgroundColor: _C.green,
         body: Stack(
           children: [
             const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ConfettiPainter()))),
@@ -899,6 +923,8 @@ class _RewardUnlockedPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+      ),
       ),
     );
   }

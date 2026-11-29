@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../models/booking_models.dart' as models;
 import '../services/firestore_service.dart';
 
@@ -30,6 +31,8 @@ class BookingProvider extends ChangeNotifier {
   StreamSubscription? _ordersSubscription;
   StreamSubscription? _userDataSubscription;
   StreamSubscription? _settingsSubscription;
+  StreamSubscription<User?>? _authSubscription;
+  String? _listeningUserId;
 
   BookingProvider() {
     _listenToAppSettings();
@@ -182,6 +185,17 @@ class BookingProvider extends ChangeNotifier {
 
   /// Initialize real-time listeners for user data
   void initializeListeners() {
+    _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user?.uid != _listeningUserId) {
+        _bindUserStreams();
+      }
+    });
+    _bindUserStreams();
+  }
+
+  void _bindUserStreams() {
+    _listeningUserId = _firestoreService.userId;
+
     // Cancel existing subscriptions to prevent duplicates
     _addressesSubscription?.cancel();
     _ordersSubscription?.cancel();
@@ -301,6 +315,7 @@ class BookingProvider extends ChangeNotifier {
   /// Dispose all stream subscriptions
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _addressesSubscription?.cancel();
     _ordersSubscription?.cancel();
     _userDataSubscription?.cancel();
@@ -706,22 +721,26 @@ class BookingProvider extends ChangeNotifier {
         if (loyaltyCreditToUse > 0) {
           final userId = _firestoreService.userId;
           if (userId != null) {
-            final userRef = FirebaseFirestore.instance.collection('users').doc(userId);
-            await FirebaseFirestore.instance.runTransaction((tx) async {
-              final snap = await tx.get(userRef);
-              final l = snap.data()?['loyalty'];
-              if (l is Map) {
-                final avail = (l['availableCredit'] as num?)?.toDouble() ?? 0.0;
-                final next = (((avail - loyaltyCreditToUse).clamp(0.0, double.infinity)) * 100).roundToDouble() / 100.0;
-                tx.set(userRef, {
-                  'loyalty': {
-                    ...Map<String, dynamic>.from(l),
-                    'availableCredit': next,
-                    'updatedAt': FieldValue.serverTimestamp(),
-                  }
-                }, SetOptions(merge: true));
-              }
-            });
+            try {
+              final userRef = FirebaseFirestore.instance.collection('users').doc(userId);
+              await FirebaseFirestore.instance.runTransaction((tx) async {
+                final snap = await tx.get(userRef);
+                final l = snap.data()?['loyalty'];
+                if (l is Map) {
+                  final avail = (l['availableCredit'] as num?)?.toDouble() ?? 0.0;
+                  final next = (((avail - loyaltyCreditToUse).clamp(0.0, double.infinity)) * 100).roundToDouble() / 100.0;
+                  tx.set(userRef, {
+                    'loyalty': {
+                      ...Map<String, dynamic>.from(l),
+                      'availableCredit': next,
+                      'updatedAt': FieldValue.serverTimestamp(),
+                    }
+                  }, SetOptions(merge: true));
+                }
+              });
+            } catch (e) {
+              debugPrint('Non-fatal loyalty credit deduction error: $e');
+            }
           }
         }
 
@@ -729,13 +748,16 @@ class BookingProvider extends ChangeNotifier {
         if (usedDiscountCode != null && usedDiscountCode.isNotEmpty) {
           final userId = _firestoreService.userId;
           if (userId != null) {
-            await FirebaseFirestore.instance.collection('users').doc(userId).update({
-              'usedCoupons': FieldValue.arrayUnion([usedDiscountCode]),
-              'updatedAt': FieldValue.serverTimestamp(),
-            });
-            // Update local state if needed (though the listener will handle it)
-            if (!_userUsedCoupons.contains(usedDiscountCode)) {
-              _userUsedCoupons.add(usedDiscountCode);
+            try {
+              await FirebaseFirestore.instance.collection('users').doc(userId).set({
+                'usedCoupons': FieldValue.arrayUnion([usedDiscountCode]),
+                'updatedAt': FieldValue.serverTimestamp(),
+              }, SetOptions(merge: true));
+              if (!_userUsedCoupons.contains(usedDiscountCode)) {
+                _userUsedCoupons.add(usedDiscountCode);
+              }
+            } catch (e) {
+              debugPrint('Non-fatal coupon mark error: $e');
             }
           }
         }

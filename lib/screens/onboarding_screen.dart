@@ -129,6 +129,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
     await prefs.setBool('is_guest', true);
     await prefs.setBool('is_logged_in', true);
     await GuestHelper.setGuestStatus(true);
+    await _authService.signInAnonymouslyIfNeeded().timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => null,
+    );
 
     await Future.delayed(const Duration(milliseconds: 650));
     if (mounted) {

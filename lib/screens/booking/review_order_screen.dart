@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -56,6 +57,7 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
   }
 
   Future<void> _confirm(BookingProvider bp) async {
+    if (_placing) return;
     final d = bp.bookingData;
     final problem = _problem(d);
     if (problem != null) return showAppSnack(context, problem, error: true);
@@ -89,10 +91,19 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
       lp.setUseCreditInCheckout(false);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(smoothRoute(const BookingConfirmationScreen(), name: '/booking_confirmation'), (_) => false);
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Order placement failed: $e\n$st');
       if (!mounted) return;
       setState(() => _placing = false);
-      showAppSnack(context, 'Could not place your order. Please try again.', error: true);
+      String msg = 'Could not place your order. Please try again.';
+      if (e is FirebaseException) {
+        if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
+          msg = 'Please sign in with Google or Apple to place your order.';
+        } else if (e.code == 'unavailable') {
+          msg = 'No internet connection. Please check your network and try again.';
+        }
+      }
+      showAppSnack(context, msg, error: true);
     }
   }
 

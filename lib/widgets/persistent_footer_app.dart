@@ -202,6 +202,7 @@ class PersistentFooterAppState extends State<PersistentFooterApp> {
       '/guest_service_overview',
       '/notifications',
       '/notification',
+      '/loyalty',
     };
 
     if (routeName != null && hiddenRoutes.contains(routeName)) {
