@@ -745,6 +745,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => setState(() => _tabIndex = i),
                     child: Center(
+                      heightFactor: 1, // keep the bar as tall as its content, not full-screen
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
