@@ -41,6 +41,18 @@ class RouteNotifier extends ValueNotifier<String?> {
   bool _isLoggingOut = false;
   bool get isLoggingOut => _isLoggingOut;
 
+  /// True whenever any dialog, bottom sheet, dropdown, or popup route is open.
+  final ValueNotifier<bool> hasOpenPopup = ValueNotifier<bool>(false);
+
+  void setHasOpenPopup(bool open) {
+    if (hasOpenPopup.value == open) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (hasOpenPopup.value != open) {
+        hasOpenPopup.value = open;
+      }
+    });
+  }
+
   /// Call immediately when logout begins to prevent footer from flashing
   /// or staying visible during splash loader transitions.
   void startLogout() {
@@ -78,15 +90,26 @@ class RouteNotifier extends ValueNotifier<String?> {
   }
 }
 
-/// Navigator observer to track the current route for footer visibility
+/// Navigator observer to track the current route and active popups for footer visibility
 class FooterNavigatorObserver extends NavigatorObserver {
   static String? currentRoute;
   final RouteNotifier _routeNotifier = RouteNotifier();
+  final Set<Route<dynamic>> _activePopups = <Route<dynamic>>{};
+
+  bool _isPopupOverlay(Route<dynamic> route) => route is! PageRoute;
+
+  void _syncPopups() {
+    _activePopups.removeWhere((r) => r.navigator == null);
+    _routeNotifier.setHasOpenPopup(_activePopups.isNotEmpty);
+  }
 
   @override
   void didPush(Route route, Route? previousRoute) {
     super.didPush(route, previousRoute);
-    if (route is! PopupRoute) {
+    if (_isPopupOverlay(route)) {
+      _activePopups.add(route);
+      _syncPopups();
+    } else {
       _updateRoute(route);
     }
   }
@@ -94,32 +117,45 @@ class FooterNavigatorObserver extends NavigatorObserver {
   @override
   void didPop(Route route, Route? previousRoute) {
     super.didPop(route, previousRoute);
-    if (route is! PopupRoute) {
-      if (previousRoute != null && previousRoute is! PopupRoute) {
-        _updateRoute(previousRoute);
-      } else {
-        // Popped back to tab shell or root: restore active tab route
-        final idx = mainTabNotifier.value;
-        final routes = ['/home', '/prices', '/prepaid', '/more'];
-        final fallback = (idx >= 0 && idx < routes.length) ? routes[idx] : '/home';
-        _routeNotifier.updateRoute(fallback);
-      }
+    if (_isPopupOverlay(route)) {
+      _activePopups.remove(route);
+      _syncPopups();
+      return;
+    }
+    if (previousRoute != null && !_isPopupOverlay(previousRoute)) {
+      _updateRoute(previousRoute);
+    } else {
+      // Popped back to tab shell or root: restore active tab route
+      final idx = mainTabNotifier.value;
+      final routes = ['/home', '/prices', '/prepaid', '/more'];
+      final fallback = (idx >= 0 && idx < routes.length) ? routes[idx] : '/home';
+      _routeNotifier.updateRoute(fallback);
     }
   }
 
   @override
   void didReplace({Route? newRoute, Route? oldRoute}) {
     super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
-    if (newRoute != null && newRoute is! PopupRoute) {
-      _updateRoute(newRoute);
+    if (oldRoute != null) _activePopups.remove(oldRoute);
+    if (newRoute != null) {
+      if (_isPopupOverlay(newRoute)) {
+        _activePopups.add(newRoute);
+      } else {
+        _updateRoute(newRoute);
+      }
     }
+    _syncPopups();
   }
 
   @override
   void didRemove(Route route, Route? previousRoute) {
     super.didRemove(route, previousRoute);
-    if (route is! PopupRoute) {
-      if (currentRoute == route.settings.name && previousRoute != null && previousRoute is! PopupRoute) {
+    _activePopups.remove(route);
+    _syncPopups();
+    if (!_isPopupOverlay(route)) {
+      if (currentRoute == route.settings.name &&
+          previousRoute != null &&
+          !_isPopupOverlay(previousRoute)) {
         _updateRoute(previousRoute);
       }
     }

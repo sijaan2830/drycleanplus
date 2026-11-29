@@ -84,17 +84,8 @@ class _PrepaidPacksScreenState extends State<PrepaidPacksScreen> {
     super.dispose();
   }
 
-  Future<void> _purchasePack(String name, String description, int count, double price, String itemType) async {
-    if (!isAuthenticatedCustomer()) {
-      final cred = await showQuickSignInSheet(
-        context,
-        title: 'Sign in to buy a prepaid pack',
-        subtitle: 'Sign in with Google or Apple so your prepaid pack items and receipts are saved to your account.',
-      );
-      if (cred == null || cred.user == null || !mounted) return;
-    }
-
-    // Create a prepaid pack order and navigate to time slots first
+  void _purchasePack(String name, String description, int count, double price, String itemType) {
+    // Create a prepaid pack order and navigate to time slots first; sign-in happens on ReviewOrderScreen.
     final provider = Provider.of<BookingProvider>(context, listen: false);
     
     // Create a service item for the prepaid pack

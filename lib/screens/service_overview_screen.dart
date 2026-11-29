@@ -1429,10 +1429,6 @@ class _ServiceOverviewScreenState extends State<ServiceOverviewScreen> {
   }
 
   void _purchasePrepaidPack(Map<String, dynamic> pack, Map<String, dynamic> item) {
-    if (widget.isGuest) {
-      _createAccount();
-      return;
-    }
     final title = pack['name'] ?? 'Prepaid Pack';
     final count = int.tryParse(item['count']?.toString().replaceAll(RegExp(r'[^0-9]'), '') ?? '0') ?? 5;
     final price = double.tryParse(item['new']?.toString() ?? '0') ?? 0.0;

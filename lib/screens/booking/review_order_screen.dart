@@ -8,6 +8,7 @@ import '../../config/theme.dart';
 import '../../models/booking_models.dart';
 import '../../providers/booking_provider.dart';
 import '../../providers/loyalty_provider.dart';
+import '../../providers/prepaid_provider.dart';
 import '../../providers/user_provider.dart';
 import '../../widgets/app_ui.dart';
 import '../../widgets/sign_in_prompt.dart';
@@ -140,12 +141,37 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
     }
     setState(() => _placing = true);
     try {
-      await bp.createOrder(
+      final isPrepaidPack = bp.selectedService == 'Prepaid Pack';
+      final order = await bp.createOrder(
         paymentMethod: 'cod',
         paymentStatus: 'pay_on_delivery',
         loyaltyCreditToUse: creditToUse,
         loyaltyCreditRequested: creditRequested,
       );
+      if (isPrepaidPack && mounted) {
+        try {
+          final prepaidProvider = context.read<PrepaidProvider>();
+          final packItem = order.bookingData.selectedItems.values.isNotEmpty
+              ? order.bookingData.selectedItems.values.first
+              : null;
+          final packName = order.bookingData.prepaidPackName ?? packItem?.category ?? 'Prepaid Pack';
+          final itemType = packItem?.itemType ?? '';
+          final count = int.tryParse(itemType.replaceAll(RegExp(r'[^0-9]'), '')) ?? 5;
+          await prepaidProvider.addPack(PrepaidPack(
+            id: order.id.isNotEmpty ? order.id : DateTime.now().millisecondsSinceEpoch.toString(),
+            name: packName,
+            description: 'Payment on delivery · ${order.orderId}',
+            itemCount: count,
+            usedCount: 0,
+            price: payable,
+            itemType: itemType.isNotEmpty ? itemType : packName,
+            purchasedDate: DateTime.now(),
+            expiryDate: DateTime.now().add(const Duration(days: 90)),
+          ));
+        } catch (e) {
+          debugPrint('Non-fatal prepaid pack local registration error: $e');
+        }
+      }
       lp.setUseCreditInCheckout(false);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(smoothRoute(const BookingConfirmationScreen(), name: '/booking_confirmation'), (_) => false);

@@ -203,6 +203,7 @@ class PersistentFooterAppState extends State<PersistentFooterApp> {
       '/notifications',
       '/notification',
       '/loyalty',
+      '/membership',
     };
 
     if (routeName != null && hiddenRoutes.contains(routeName)) {
@@ -217,41 +218,46 @@ class PersistentFooterAppState extends State<PersistentFooterApp> {
     return ValueListenableBuilder<String?>(
       valueListenable: RouteNotifier(),
       builder: (context, routeName, _) {
-        final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
-        final isLoggingOut = RouteNotifier().isLoggingOut;
-        final showFooter = _shouldShowFooter(routeName) && !keyboardOpen && !isLoggingOut;
-        final footerH = _footerHeight(context);
-        final safeBottom = MediaQuery.of(context).padding.bottom;
+        return ValueListenableBuilder<bool>(
+          valueListenable: RouteNotifier().hasOpenPopup,
+          builder: (context, hasPopup, _) {
+            final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+            final isLoggingOut = RouteNotifier().isLoggingOut;
+            final showFooter = _shouldShowFooter(routeName) && !keyboardOpen && !isLoggingOut && !hasPopup;
+            final footerH = _footerHeight(context);
+            final safeBottom = MediaQuery.of(context).padding.bottom;
 
-        return ColoredBox(
-          color: const Color(0xFF0C2B7A), // App's background color: prevents any black window background from bleeding through
-          child: Stack(
-            children: [
-              // ── Main content ──────────────────────────────────────────────
-              // Allow child to extend slightly behind the footer (26px) so that the
-              // footer's top-left and top-right 22px curved corners are completely backed
-              // by the page's vibrant background instead of unpainted transparent/black gaps!
-              Positioned.fill(
-                bottom: showFooter ? (footerH - 26).clamp(0.0, double.infinity) : 0,
-                child: widget.child,
-              ),
-
-              // ── Footer bar matching Home.html exactly ─────────────────────
-              if (showFooter)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _HomeHtmlFooter(
-                    baseHeight: _baseBarHeight,
-                    safeBottom: safeBottom,
-                    currentIndex: _currentIndex,
-                    onTabSelected: _navigateToTab,
-                    onBookNowTap: _navigateToServiceSelection,
+            return ColoredBox(
+              color: const Color(0xFF0C2B7A), // App's background color: prevents any black window background from bleeding through
+              child: Stack(
+                children: [
+                  // ── Main content ──────────────────────────────────────────────
+                  // Allow child to extend slightly behind the footer (26px) so that the
+                  // footer's top-left and top-right 22px curved corners are completely backed
+                  // by the page's vibrant background instead of unpainted transparent/black gaps!
+                  Positioned.fill(
+                    bottom: showFooter ? (footerH - 26).clamp(0.0, double.infinity) : 0,
+                    child: widget.child,
                   ),
-                ),
-            ],
-          ),
+
+                  // ── Footer bar matching Home.html exactly ─────────────────────
+                  if (showFooter)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _HomeHtmlFooter(
+                        baseHeight: _baseBarHeight,
+                        safeBottom: safeBottom,
+                        currentIndex: _currentIndex,
+                        onTabSelected: _navigateToTab,
+                        onBookNowTap: _navigateToServiceSelection,
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
