@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -10,9 +9,8 @@ import '../../models/booking_models.dart';
 import '../../providers/booking_provider.dart';
 import '../../providers/loyalty_provider.dart';
 import '../../providers/user_provider.dart';
-import '../../services/auth_service.dart';
-import '../../utils/guest_helper.dart';
 import '../../widgets/app_ui.dart';
+import '../../widgets/sign_in_prompt.dart';
 import '../../widgets/booking_ui.dart';
 import '../../widgets/service_price_card.dart';
 import '../membership_screen.dart';
@@ -61,23 +59,20 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
   }
 
   Future<bool> _ensureSignedInForOrder(BookingProvider bp) async {
-    final current = FirebaseAuth.instance.currentUser;
-    if (current != null && !current.isAnonymous) return true;
+    if (isAuthenticatedCustomer()) return true;
 
     final entered = bp.bookingData;
     final userProvider = context.read<UserProvider>();
-    final cred = await showModalBottomSheet<UserCredential?>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const _QuickSignInSheet(),
+    final cred = await showQuickSignInSheet(
+      context,
+      title: 'Sign in to confirm your order',
+      badgeText: 'Your order details stay saved',
+      subtitle: 'Quick sign-in lets us send your booking receipt, live driver updates, and add this order to your Loyalty Card.',
     );
 
     if (cred == null || cred.user == null || !mounted) return false;
 
     final user = cred.user!;
-    await GuestHelper.setGuestStatus(false);
-
     final mergedEmail = entered.email.trim().isNotEmpty
         ? entered.email.trim()
         : (user.email ?? '').trim();
@@ -758,322 +753,4 @@ class _PayOption extends StatelessWidget {
           ]),
         ),
       );
-}
-
-/// In-place Sign-In sheet shown at final checkout step for guest sessions so
-/// entered booking details stay intact and the order submits immediately after auth.
-class _QuickSignInSheet extends StatefulWidget {
-  const _QuickSignInSheet();
-
-  @override
-  State<_QuickSignInSheet> createState() => _QuickSignInSheetState();
-}
-
-class _QuickSignInSheetState extends State<_QuickSignInSheet> {
-  final AuthService _authService = AuthService();
-  bool _googleBusy = false;
-  bool _appleBusy = false;
-  String? _error;
-
-  Future<void> _handleGoogle() async {
-    if (_googleBusy || _appleBusy) return;
-    setState(() {
-      _googleBusy = true;
-      _error = null;
-    });
-    try {
-      final cred = await _authService.signInWithGoogle();
-      if (!mounted) return;
-      if (cred != null && cred.user != null) {
-        Navigator.of(context).pop(cred);
-        return;
-      }
-      setState(() => _googleBusy = false);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _googleBusy = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
-
-  Future<void> _handleApple() async {
-    if (_googleBusy || _appleBusy) return;
-    setState(() {
-      _appleBusy = true;
-      _error = null;
-    });
-    try {
-      final cred = await _authService.signInWithApple();
-      if (!mounted) return;
-      if (cred != null && cred.user != null) {
-        Navigator.of(context).pop(cred);
-        return;
-      }
-      setState(() => _appleBusy = false);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _appleBusy = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final showApple = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-        22,
-        12,
-        22,
-        22 + MediaQuery.of(context).padding.bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE2E8F0),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.verified_user_rounded, color: BK.blue, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Sign in to confirm your order', style: BK.h(18.5)),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Your order details stay saved',
-                      style: BK.t(12.5, c: const Color(0xFF16A34A), w: FontWeight.w700),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Quick sign-in lets us send your booking receipt, live driver updates, and add this order to your Loyalty Card.',
-            style: BK.t(13.5, c: BK.mut, w: FontWeight.w500, height: 1.45),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF2F2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFECACA)),
-              ),
-              child: Text(
-                _error!,
-                style: BK.t(12.5, c: const Color(0xFFB91C1C), w: FontWeight.w600),
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          InkWell(
-            onTap: (_googleBusy || _appleBusy) ? null : _handleGoogle,
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              height: 54,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0xFFDCE4F2), width: 1.5),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0xFFE8F0FF),
-                    ),
-                    child: Center(
-                      child: CustomPaint(
-                        size: const Size(18, 18),
-                        painter: _GoogleGMarkPainter(),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      'Continue with Google',
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF14213D),
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 36,
-                    child: Center(
-                      child: _googleBusy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2.2),
-                            )
-                          : const Icon(Icons.arrow_forward_rounded, size: 19, color: Color(0xFF6F7D96)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (showApple) ...[
-            const SizedBox(height: 10),
-            InkWell(
-              onTap: (_googleBusy || _appleBusy) ? null : _handleApple,
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                height: 54,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.16),
-                      ),
-                      child: const Icon(Icons.apple, color: Colors.white, size: 20),
-                    ),
-                    Expanded(
-                      child: Text(
-                        'Continue with Apple',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 36,
-                      child: Center(
-                        child: _appleBusy
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                ),
-                              )
-                            : const Icon(Icons.arrow_forward_rounded, size: 19, color: Colors.white70),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: (_googleBusy || _appleBusy) ? null : () => Navigator.of(context).pop(null),
-            child: Text('Cancel', style: BK.t(14, c: BK.mut, w: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoogleGMarkPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 48.0, size.height / 48.0);
-    canvas.drawPath(
-      Path()
-        ..moveTo(24, 9.5)
-        ..cubicTo(27.54, 9.5, 30.71, 10.72, 33.21, 13.1)
-        ..lineTo(40.06, 6.25)
-        ..cubicTo(35.9, 2.38, 30.47, 0, 24, 0)
-        ..cubicTo(14.62, 0, 6.51, 5.38, 2.56, 13.22)
-        ..lineTo(10.54, 19.41)
-        ..cubicTo(12.43, 13.72, 17.74, 9.5, 24, 9.5)
-        ..close(),
-      Paint()..color = const Color(0xFFEA4335),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(46.98, 24.55)
-        ..cubicTo(46.98, 22.98, 46.83, 21.46, 46.6, 20)
-        ..lineTo(24, 20)
-        ..lineTo(24, 29.02)
-        ..lineTo(36.94, 29.02)
-        ..cubicTo(36.36, 31.98, 34.68, 34.5, 32.16, 36.2)
-        ..lineTo(39.89, 42.2)
-        ..cubicTo(44.4, 38.02, 46.98, 31.84, 46.98, 24.55)
-        ..close(),
-      Paint()..color = const Color(0xFF4285F4),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(10.53, 28.59)
-        ..cubicTo(10.05, 27.14, 9.77, 25.6, 9.77, 24)
-        ..cubicTo(9.77, 22.4, 10.05, 20.86, 10.53, 19.41)
-        ..lineTo(2.55, 13.22)
-        ..cubicTo(0.92, 16.46, 0, 20.12, 0, 24)
-        ..cubicTo(0, 27.88, 0.92, 31.54, 2.56, 34.78)
-        ..lineTo(10.53, 28.59)
-        ..close(),
-      Paint()..color = const Color(0xFFFBBC05),
-    );
-    canvas.drawPath(
-      Path()
-        ..moveTo(24, 48)
-        ..cubicTo(30.48, 48, 35.93, 45.87, 39.89, 42.19)
-        ..lineTo(32.16, 36.19)
-        ..cubicTo(30.01, 37.64, 27.24, 38.49, 24, 38.49)
-        ..cubicTo(17.74, 38.49, 12.43, 34.27, 10.53, 28.58)
-        ..lineTo(2.55, 34.77)
-        ..cubicTo(6.51, 42.62, 14.62, 48, 24, 48)
-        ..close(),
-      Paint()..color = const Color(0xFF34A853),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

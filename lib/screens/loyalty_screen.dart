@@ -1,32 +1,35 @@
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
+import '../config/theme.dart';
 import '../providers/loyalty_provider.dart';
 import '../providers/user_provider.dart';
+import '../widgets/dc_plus_logo_badge.dart';
+import '../widgets/sign_in_prompt.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Design tokens (sampled from the DrycleanPlus loyalty mockups)
+// Design tokens aligned with DrycleanPlus signature Blue theme + green rewards
 // ─────────────────────────────────────────────────────────────────────────────
 class _C {
-  static const green = Color(0xFF0E4733); // deep brand green
-  static const greenMid = Color(0xFF145A41);
+  static const blue = Color(0xFF1553D6); // primary brand royal blue
+  static const navy = Color(0xFF0B1F5B); // deep ink / accent card
+  static const skySoft = Color(0xFFEFF6FF); // active blue chip fill
+  static const green = Color(0xFF0E4733); // deep reward green
   static const lime = Color(0xFF7AC943); // reward / success
-  static const limeSoft = Color(0xFFDDF2CC);
-  static const sky = Color(0xFF4DBFF2); // progress card
-  static const canvas = Color(0xFFEDF5FB);
+  static const limeSoft = Color(0xFFDCFCE7);
   static const ink = Color(0xFF0F172A);
-  static const muted = Color(0xFF5B6B7F);
-  static const line = Color(0xFFE1EAF3);
-  static const logoRed = Color(0xFFE0605A);
+  static const muted = Color(0xFF5B6B9A);
+  static const line = Color(0xFFE2E8F0);
 }
 
-/// One place to change the font for the whole screen.
 TextStyle _ts(double size, FontWeight weight, Color color, {double? height, double? letterSpacing}) =>
-    GoogleFonts.roboto(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: letterSpacing);
+    GoogleFonts.plusJakartaSans(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: letterSpacing);
 
 String _money(double v) => '£${v.toStringAsFixed(2)}';
 String _shortDate(DateTime d) => DateFormat('d MMM').format(d);
@@ -57,6 +60,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
 
   void _maybeShowUnlockPage() {
     if (!mounted || _shownAutoPopup) return;
+    if (!isAuthenticatedCustomer()) return;
     final lp = context.read<LoyaltyProvider>();
     final reward = lp.lastUnlockedReward;
     if (lp.hasUncelebratedReward && reward != null) {
@@ -65,7 +69,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     }
   }
 
-  /// Full-screen "Reward unlocked!" page (dark green, like the mockup).
+  /// Full-screen "Reward unlocked!" page (deep royal blue celebration).
   void _showRewardUnlocked(LoyaltyRewardRecord reward, {bool markCelebrated = false}) {
     if (markCelebrated) {
       context.read<LoyaltyProvider>().markRewardCelebrated(reward.round);
@@ -102,68 +106,118 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lp = context.watch<LoyaltyProvider>();
-    final user = context.watch<UserProvider>();
-    final firstName = user.firstName.isNotEmpty
-        ? user.firstName
-        : (user.fullName.isNotEmpty ? user.fullName.split(' ').first : '');
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      initialData: FirebaseAuth.instance.currentUser,
+      builder: (context, authSnap) {
+        final authUser = authSnap.data ?? FirebaseAuth.instance.currentUser;
+        final signedIn = isAuthenticatedCustomer(authUser);
 
-    if (lp.hasUncelebratedReward && !_shownAutoPopup) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowUnlockPage());
-    }
+        final lp = context.watch<LoyaltyProvider>();
+        final user = context.watch<UserProvider>();
+        final firstName = user.firstName.isNotEmpty
+            ? user.firstName
+            : (user.fullName.isNotEmpty
+                ? user.fullName.split(' ').first
+                : ((authUser?.displayName ?? '').trim().isNotEmpty
+                    ? authUser!.displayName!.trim().split(' ').first
+                    : ''));
 
-    final Widget tab = switch (_tabIndex) {
-      0 => _buildMyCardTab(lp),
-      1 => _buildRewardsTab(lp),
-      _ => _buildHowItWorksTab(),
-    };
+        if (signedIn && lp.hasUncelebratedReward && !_shownAutoPopup) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowUnlockPage());
+        }
 
-    return Theme(
-      data: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: _C.canvas,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: _C.green,
-          brightness: Brightness.light,
-          surface: Colors.white,
-        ),
-      ),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
-        ),
-        child: Scaffold(
-          backgroundColor: _C.canvas,
-          bottomNavigationBar: _buildBottomBar(),
-          body: SafeArea(
-            bottom: false,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildHeader(lp, firstName),
-                      const SizedBox(height: 16),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        child: KeyedSubtree(key: ValueKey(_tabIndex), child: tab),
+        final Widget tab = switch (_tabIndex) {
+          0 => _buildMyCardTab(lp),
+          1 => _buildRewardsTab(lp),
+          _ => _buildHowItWorksTab(),
+        };
+
+        return Theme(
+          data: ThemeData(
+            useMaterial3: true,
+            brightness: Brightness.light,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: _C.blue,
+              brightness: Brightness.light,
+              surface: Colors.white,
+            ),
+          ),
+          child: AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle.light,
+            child: Scaffold(
+              backgroundColor: const Color(0xFF1245B5),
+              bottomNavigationBar: signedIn ? _buildBottomBar() : null,
+              body: Container(
+                decoration: const BoxDecoration(gradient: AppColors.bgGradient),
+                child: Stack(
+                  children: [
+                    // Ambient glowing circles matching DrycleanPlus Blue pages
+                    Positioned(
+                      right: -140,
+                      top: -130,
+                      child: Container(
+                        width: 340,
+                        height: 340,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    Positioned(
+                      left: -200,
+                      bottom: 110,
+                      child: Container(
+                        width: 400,
+                        height: 400,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.05),
+                        ),
+                      ),
+                    ),
+                    SafeArea(
+                      bottom: false,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 520),
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildHeader(lp, firstName, signedIn: signedIn),
+                                const SizedBox(height: 18),
+                                if (!signedIn)
+                                  SignInPromptCard(
+                                    icon: Icons.card_giftcard_rounded,
+                                    title: 'Sign in for your Loyalty Card',
+                                    subtitle: 'Complete 5 paid orders and earn the average value as free cleaning credit.',
+                                    onSignedIn: (_) {
+                                      if (mounted) setState(() {});
+                                    },
+                                  )
+                                else
+                                  AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 220),
+                                    child: KeyedSubtree(key: ValueKey(_tabIndex), child: tab),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -182,34 +236,38 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     }
   }
 
-  Widget _buildHeader(LoyaltyProvider lp, String firstName) {
+  Widget _buildHeader(LoyaltyProvider lp, String firstName, {required bool signedIn}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            _RoundIconButton(
-              icon: Icons.arrow_back_ios_new_rounded,
-              onTap: () => Navigator.of(context).maybePop(),
+            _GlassBackButton(onTap: () => Navigator.of(context).maybePop()),
+            const SizedBox(width: 12),
+            const DCPlusLogoBadge(size: 36, showShadow: false),
+            const SizedBox(width: 9),
+            Text(
+              'DrycleanPlus',
+              style: _ts(18, FontWeight.w800, Colors.white, letterSpacing: -0.3),
             ),
-            const SizedBox(width: 10),
-            const _DcLogo(size: 30),
-            const SizedBox(width: 8),
-            Text('DrycleanPlus', style: _ts(18, FontWeight.w800, _C.green)),
             const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: _C.line),
+            if (signedIn)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                ),
+                child: Text('Card ${lp.cardNumber}', style: _ts(12, FontWeight.w700, Colors.white)),
               ),
-              child: Text('Card ${lp.cardNumber}', style: _ts(12, FontWeight.w700, _C.green)),
-            ),
           ],
         ),
         const SizedBox(height: 18),
-        Text(_title(lp, firstName), style: _ts(24, FontWeight.w800, _C.ink, height: 1.2)),
+        Text(
+          signedIn ? _title(lp, firstName) : 'Loyalty Card',
+          style: _ts(26, FontWeight.w800, Colors.white, height: 1.18, letterSpacing: -0.5),
+        ),
       ],
     );
   }
@@ -232,38 +290,39 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           _buildCreditReadyBanner(lp),
         ],
         const SizedBox(height: 22),
-        Text('Recent orders', style: _ts(17, FontWeight.w800, _C.ink)),
+        Text('Recent orders', style: _ts(17, FontWeight.w800, Colors.white)),
         const SizedBox(height: 10),
         _buildRecentOrders(recent),
       ],
     );
   }
 
-  /// Sky-blue card: "3 of 5 orders" + the five stamps and the FREE gift.
+  /// Crisp white/sky loyalty progress card with 5 stamps + FREE gift.
   Widget _buildProgressCard(LoyaltyProvider lp) {
     final count = lp.currentCount.clamp(0, 5);
     final orders = lp.currentRoundOrders;
 
     return _BrandCard(
-      color: _C.sky,
-      bubbleColor: Colors.white,
-      bubbleOpacity: 0.32,
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+      gradientColors: const [Color(0xFFFFFFFF), Color(0xFFEAF3FF)],
+      bubbleColor: _C.blue,
+      bubbleOpacity: 0.08,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Row(
-              children: [
-                Expanded(child: Text('$count of 5 orders', style: _ts(20, FontWeight.w800, _C.green))),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
-                  child: Text('Round ${lp.activeRound}', style: _ts(12, FontWeight.w800, _C.green)),
+          Row(
+            children: [
+              Expanded(child: Text('$count of 5 orders', style: _ts(20, FontWeight.w800, _C.navy))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _C.skySoft,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-              ],
-            ),
+                child: Text('Round ${lp.activeRound}', style: _ts(12, FontWeight.w800, _C.blue)),
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           LayoutBuilder(
@@ -300,18 +359,18 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Next reward so far', style: _ts(14, FontWeight.w600, _C.muted))),
-              Text(_money(lp.nextRewardBuilding), style: _ts(28, FontWeight.w900, _C.green)),
+              Expanded(child: Text('Next reward so far', style: _ts(14, FontWeight.w700, _C.muted))),
+              Text(_money(lp.nextRewardBuilding), style: _ts(28, FontWeight.w900, _C.blue)),
             ],
           ),
           const SizedBox(height: 10),
-          _SegmentBar(filled: count, fillColor: _C.green, emptyColor: const Color(0xFFE3EBF3)),
+          _SegmentBar(filled: count, fillColor: _C.blue, emptyColor: const Color(0xFFE2E8F0)),
           const SizedBox(height: 10),
           Text(
             count == 0
                 ? 'Complete and pay your first order to start building credit.'
                 : '${_money(lp.currentTotalPaid)} spent. Every £1 you pay adds 20p. Your average order is ${_money(lp.averageOrderSoFar)}.',
-            style: _ts(12, FontWeight.w500, _C.muted, height: 1.4),
+            style: _ts(12.5, FontWeight.w500, _C.muted, height: 1.4),
           ),
         ],
       ),
@@ -322,10 +381,11 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     return GestureDetector(
       onTap: () => setState(() => _tabIndex = 1),
       child: _BrandCard(
-        color: _C.green,
+        gradientColors: const [Color(0xFF09235E), Color(0xFF154DB8)],
         bubbleColor: Colors.white,
         bubbleOpacity: 0.10,
-        radius: 18,
+        radius: 20,
+        borderColor: Colors.white.withValues(alpha: 0.22),
         padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
         child: Row(
           children: [
@@ -358,8 +418,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
             Container(
               width: 42,
               height: 42,
-              decoration: const BoxDecoration(color: Color(0xFFE6F5FD), shape: BoxShape.circle),
-              child: const Icon(Icons.local_laundry_service_outlined, color: Color(0xFF1B8FC4), size: 22),
+              decoration: const BoxDecoration(color: _C.skySoft, shape: BoxShape.circle),
+              child: const Icon(Icons.local_laundry_service_outlined, color: _C.blue, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -391,7 +451,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                       ],
                     ),
                   ),
-                  Text(_money(recent[i].paidAmount), style: _ts(15, FontWeight.w800, _C.ink)),
+                  Text(_money(recent[i].paidAmount), style: _ts(15, FontWeight.w800, _C.navy)),
                 ],
               ),
             ),
@@ -414,10 +474,11 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
       children: [
         // Available credit
         _BrandCard(
-          color: _C.green,
+          gradientColors: const [Color(0xFF09235E), Color(0xFF154DB8)],
           bubbleColor: Colors.white,
           bubbleOpacity: 0.12,
           radius: 22,
+          borderColor: Colors.white.withValues(alpha: 0.22),
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -448,16 +509,16 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                         }
                       : null,
                   style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
+                    backgroundColor: _C.lime,
                     foregroundColor: _C.green,
                     disabledBackgroundColor: Colors.white.withValues(alpha: 0.14),
                     disabledForegroundColor: Colors.white54,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   child: Text(
-                    hasCredit ? 'Choose it at checkout on your next order' : 'No credit available yet',
+                    hasCredit ? 'Use credit on your next order' : 'No credit available yet',
                     textAlign: TextAlign.center,
-                    style: _ts(14, FontWeight.w800, hasCredit ? _C.green : Colors.white54),
+                    style: _ts(14.5, FontWeight.w800, hasCredit ? _C.green : Colors.white54),
                   ),
                 ),
               ),
@@ -468,9 +529,9 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
 
         // Current round
         _BrandCard(
-          color: _C.sky,
-          bubbleColor: Colors.white,
-          bubbleOpacity: 0.32,
+          gradientColors: const [Color(0xFFFFFFFF), Color(0xFFEAF3FF)],
+          bubbleColor: _C.blue,
+          bubbleOpacity: 0.08,
           radius: 22,
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Column(
@@ -483,31 +544,31 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Round ${lp.activeRound} reward', style: _ts(16, FontWeight.w800, _C.green)),
+                        Text('Round ${lp.activeRound} reward', style: _ts(16, FontWeight.w800, _C.navy)),
                         const SizedBox(height: 2),
                         Text(
                           '$count of 5 orders · $remaining to go',
-                          style: _ts(12.5, FontWeight.w600, _C.green.withValues(alpha: 0.8)),
+                          style: _ts(12.5, FontWeight.w600, _C.muted),
                         ),
                       ],
                     ),
                   ),
-                  Text(_money(lp.nextRewardBuilding), style: _ts(26, FontWeight.w900, _C.green)),
+                  Text(_money(lp.nextRewardBuilding), style: _ts(26, FontWeight.w900, _C.blue)),
                 ],
               ),
               const SizedBox(height: 12),
-              _SegmentBar(filled: count, fillColor: _C.green, emptyColor: Colors.white),
+              _SegmentBar(filled: count, fillColor: _C.blue, emptyColor: const Color(0xFFDCE7F7)),
               const SizedBox(height: 10),
               Text(
                 'Unlocks when order 5 is completed and paid. The amount grows with each order.',
-                style: _ts(12, FontWeight.w500, _C.green.withValues(alpha: 0.85), height: 1.4),
+                style: _ts(12, FontWeight.w500, _C.muted, height: 1.4),
               ),
             ],
           ),
         ),
         const SizedBox(height: 22),
 
-        Text('Reward history', style: _ts(17, FontWeight.w800, _C.ink)),
+        Text('Reward history', style: _ts(17, FontWeight.w800, Colors.white)),
         const SizedBox(height: 10),
         if (lp.rewardHistory.isEmpty)
           _Panel(
@@ -516,8 +577,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                 Container(
                   width: 42,
                   height: 42,
-                  decoration: const BoxDecoration(color: Color(0xFFE6F5FD), shape: BoxShape.circle),
-                  child: const Icon(Icons.history_rounded, color: Color(0xFF1B8FC4), size: 22),
+                  decoration: const BoxDecoration(color: _C.skySoft, shape: BoxShape.circle),
+                  child: const Icon(Icons.history_rounded, color: _C.blue, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -551,7 +612,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Round ${rec.round} reward', style: _ts(15, FontWeight.w800, _C.ink)),
+                      Text('Round ${rec.round} reward', style: _ts(15, FontWeight.w800, _C.navy)),
                       const SizedBox(height: 2),
                       Text(
                         '${_shortDate(rec.unlockedAt)} · 5 orders · ${_money(rec.totalSpent)} paid',
@@ -568,7 +629,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                     ],
                   ),
                 ),
-                Text('+${_money(rec.creditEarned)}', style: _ts(18, FontWeight.w900, _C.green)),
+                Text('+${_money(rec.creditEarned)}', style: _ts(18, FontWeight.w900, const Color(0xFF16A34A))),
               ],
             ),
             const SizedBox(height: 12),
@@ -581,12 +642,12 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                 }
               }),
               style: OutlinedButton.styleFrom(
-                foregroundColor: _C.green,
-                side: const BorderSide(color: _C.green, width: 1.3),
+                foregroundColor: _C.blue,
+                side: const BorderSide(color: _C.blue, width: 1.3),
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
               ),
-              child: Text(expanded ? 'Hide the 5 orders' : 'Show the 5 orders', style: _ts(13.5, FontWeight.w700, _C.green)),
+              child: Text(expanded ? 'Hide the 5 orders' : 'Show the 5 orders', style: _ts(13.5, FontWeight.w700, _C.blue)),
             ),
             if (expanded) ...[
               const SizedBox(height: 10),
@@ -603,11 +664,11 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
               const SizedBox(height: 6),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(color: _C.limeSoft, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: _C.skySoft, borderRadius: BorderRadius.circular(10)),
                 child: Row(
                   children: [
-                    Expanded(child: Text('${_money(rec.totalSpent)} ÷ 5', style: _ts(13, FontWeight.w700, _C.green))),
-                    Text(_money(rec.creditEarned), style: _ts(15, FontWeight.w900, _C.green)),
+                    Expanded(child: Text('${_money(rec.totalSpent)} ÷ 5', style: _ts(13, FontWeight.w700, _C.navy))),
+                    Text(_money(rec.creditEarned), style: _ts(15, FontWeight.w900, _C.blue)),
                   ],
                 ),
               ),
@@ -637,24 +698,28 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         ),
         const SizedBox(height: 12),
         _BrandCard(
-          color: _C.sky,
-          bubbleColor: Colors.white,
-          bubbleOpacity: 0.32,
+          gradientColors: const [Color(0xFFFFFFFF), Color(0xFFEAF3FF)],
+          bubbleColor: _C.blue,
+          bubbleOpacity: 0.08,
           radius: 20,
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
           child: Column(
             children: [
-              Text('Example', style: _ts(12.5, FontWeight.w800, _C.green)),
+              Text('Example', style: _ts(12.5, FontWeight.w800, _C.blue)),
               const SizedBox(height: 4),
-              Text('You spend £150.00 across 5 orders', style: _ts(14, FontWeight.w600, _C.green)),
+              Text('You spend £150.00 across 5 orders', style: _ts(14, FontWeight.w600, _C.navy)),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 10),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                child: Text('£150 ÷ 5 = £30', style: _ts(24, FontWeight.w900, _C.green)),
+                decoration: BoxDecoration(
+                  color: _C.skySoft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Text('£150 ÷ 5 = £30', style: _ts(24, FontWeight.w900, _C.blue)),
               ),
               const SizedBox(height: 10),
-              Text('£30.00 free cleaning credit', style: _ts(13.5, FontWeight.w800, _C.green)),
+              Text('£30.00 free cleaning credit', style: _ts(13.5, FontWeight.w800, const Color(0xFF16A34A))),
             ],
           ),
         ),
@@ -664,7 +729,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('What counts', style: _ts(16, FontWeight.w800, _C.ink)),
+              Text('What counts', style: _ts(16, FontWeight.w800, _C.navy)),
               const SizedBox(height: 14),
               _ruleRow(true, 'Orders that are both completed and paid'),
               const SizedBox(height: 11),
@@ -687,7 +752,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         Container(
           width: 32,
           height: 32,
-          decoration: BoxDecoration(color: lime ? _C.lime : _C.green, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: lime ? _C.lime : _C.blue, shape: BoxShape.circle),
           alignment: Alignment.center,
           child: Text('$n', style: _ts(14, FontWeight.w800, lime ? _C.green : Colors.white)),
         ),
@@ -696,7 +761,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: _ts(15, FontWeight.w800, _C.ink)),
+              Text(title, style: _ts(15, FontWeight.w800, _C.navy)),
               const SizedBox(height: 2),
               Text(sub, style: _ts(12.5, FontWeight.w500, _C.muted, height: 1.45)),
             ],
@@ -731,7 +796,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(color: _C.ink.withValues(alpha: 0.07), blurRadius: 18, offset: const Offset(0, -4))],
+        boxShadow: [BoxShadow(color: const Color(0xFF02104C).withValues(alpha: 0.14), blurRadius: 18, offset: const Offset(0, -4))],
       ),
       child: SafeArea(
         top: false,
@@ -750,18 +815,18 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                         duration: const Duration(milliseconds: 200),
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
                         decoration: BoxDecoration(
-                          color: _tabIndex == i ? _C.limeSoft : Colors.transparent,
+                          color: _tabIndex == i ? _C.skySoft : Colors.transparent,
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(items[i].$1, size: 22, color: _tabIndex == i ? _C.green : _C.muted),
+                            Icon(items[i].$1, size: 22, color: _tabIndex == i ? _C.blue : _C.muted),
                             const SizedBox(height: 2),
                             Text(
                               items[i].$2,
                               maxLines: 1,
-                              style: _ts(11, _tabIndex == i ? FontWeight.w800 : FontWeight.w600, _tabIndex == i ? _C.green : _C.muted),
+                              style: _ts(11, _tabIndex == i ? FontWeight.w800 : FontWeight.w600, _tabIndex == i ? _C.blue : _C.muted),
                             ),
                           ],
                         ),
@@ -798,134 +863,143 @@ class _RewardUnlockedPage extends StatelessWidget {
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.light,
           child: Scaffold(
-            backgroundColor: _C.green,
-        body: Stack(
-          children: [
-            const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ConfettiPainter()))),
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            child: Column(
-                              children: [
-                                const SizedBox(height: 32),
-                                TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: 0.6, end: 1.0),
-                                  duration: const Duration(milliseconds: 800),
-                                  curve: Curves.elasticOut,
-                                  builder: (_, v, child) => Transform.scale(scale: v, child: child),
-                                  child: Container(
-                                    width: 88,
-                                    height: 88,
-                                    decoration: BoxDecoration(
-                                      color: _C.greenMid,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 3),
-                                    ),
-                                    child: const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 44),
-                                  ),
-                                ),
-                                const SizedBox(height: 18),
-                                Text('Reward unlocked!', style: _ts(22, FontWeight.w700, Colors.white)),
-                                const SizedBox(height: 2),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    _money(reward.creditEarned),
-                                    style: _ts(68, FontWeight.w900, _C.lime, height: 1.1),
-                                  ),
-                                ),
-                                Text('free cleaning credit', style: _ts(15, FontWeight.w500, Colors.white70)),
-                                const SizedBox(height: 22),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+            backgroundColor: const Color(0xFF09235E),
+            body: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF1553D6), Color(0xFF0B1F5B)],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ConfettiPainter()))),
+                  SafeArea(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text('Your 5 orders', style: _ts(13, FontWeight.w700, _C.muted)),
-                                      const SizedBox(height: 8),
-                                      for (final o in reward.orders)
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 5),
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: Text(
-                                                  '#${o.orderId} · ${_shortDate(o.date)}',
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: _ts(14, FontWeight.w500, _C.ink),
+                                      const SizedBox(height: 32),
+                                      TweenAnimationBuilder<double>(
+                                        tween: Tween(begin: 0.6, end: 1.0),
+                                        duration: const Duration(milliseconds: 800),
+                                        curve: Curves.elasticOut,
+                                        builder: (_, v, child) => Transform.scale(scale: v, child: child),
+                                        child: Container(
+                                          width: 88,
+                                          height: 88,
+                                          decoration: BoxDecoration(
+                                            color: _C.blue,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: Colors.white, width: 3),
+                                          ),
+                                          child: const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 44),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      Text('Reward unlocked!', style: _ts(22, FontWeight.w700, Colors.white)),
+                                      const SizedBox(height: 2),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          _money(reward.creditEarned),
+                                          style: _ts(68, FontWeight.w900, _C.lime, height: 1.1),
+                                        ),
+                                      ),
+                                      Text('free cleaning credit', style: _ts(15, FontWeight.w500, Colors.white70)),
+                                      const SizedBox(height: 22),
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Your 5 orders', style: _ts(13, FontWeight.w700, _C.muted)),
+                                            const SizedBox(height: 8),
+                                            for (final o in reward.orders)
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(vertical: 5),
+                                                child: Row(
+                                                  children: [
+                                                    Expanded(
+                                                      child: Text(
+                                                        '#${o.orderId} · ${_shortDate(o.date)}',
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: _ts(14, FontWeight.w500, _C.ink),
+                                                      ),
+                                                    ),
+                                                    Text(_money(o.paidAmount), style: _ts(14, FontWeight.w700, _C.ink)),
+                                                  ],
                                                 ),
                                               ),
-                                              Text(_money(o.paidAmount), style: _ts(14, FontWeight.w700, _C.ink)),
-                                            ],
-                                          ),
-                                        ),
-                                      const SizedBox(height: 8),
-                                      const _DashedLine(color: Color(0xFFB8C4D0)),
-                                      const SizedBox(height: 10),
-                                      Row(
-                                        children: [
-                                          Expanded(child: Text('Total paid', style: _ts(14, FontWeight.w800, _C.ink))),
-                                          Text(_money(reward.totalSpent), style: _ts(15, FontWeight.w900, _C.ink)),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                                        decoration: BoxDecoration(color: const Color(0xFFD3EFBD), borderRadius: BorderRadius.circular(10)),
-                                        child: Row(
-                                          children: [
-                                            Expanded(child: Text('${_money(reward.totalSpent)} ÷ 5', style: _ts(14, FontWeight.w700, _C.green))),
-                                            Text(_money(reward.creditEarned), style: _ts(17, FontWeight.w900, _C.green)),
+                                            const SizedBox(height: 8),
+                                            const _DashedLine(color: Color(0xFFB8C4D0)),
+                                            const SizedBox(height: 10),
+                                            Row(
+                                              children: [
+                                                Expanded(child: Text('Total paid', style: _ts(14, FontWeight.w800, _C.ink))),
+                                                Text(_money(reward.totalSpent), style: _ts(15, FontWeight.w900, _C.ink)),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                                              decoration: BoxDecoration(color: _C.skySoft, borderRadius: BorderRadius.circular(10)),
+                                              child: Row(
+                                                children: [
+                                                  Expanded(child: Text('${_money(reward.totalSpent)} ÷ 5', style: _ts(14, FontWeight.w700, _C.navy))),
+                                                  Text(_money(reward.creditEarned), style: _ts(17, FontWeight.w900, _C.blue)),
+                                                ],
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),
+                                      const SizedBox(height: 16),
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 16),
-                              ],
-                            ),
+                              ),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 54,
+                                child: FilledButton(
+                                  onPressed: onSeeRewards,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _C.lime,
+                                    foregroundColor: _C.green,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                                  ),
+                                  child: Text('See my rewards', style: _ts(16, FontWeight.w800, _C.green)),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              TextButton(
+                                onPressed: onBack,
+                                child: Text('Back to my card', style: _ts(14, FontWeight.w600, Colors.white)),
+                              ),
+                            ],
                           ),
                         ),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: FilledButton(
-                            onPressed: onSeeRewards,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _C.lime,
-                              foregroundColor: _C.green,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                            ),
-                            child: Text('See my rewards', style: _ts(16, FontWeight.w800, _C.green)),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        TextButton(
-                          onPressed: onBack,
-                          child: Text('Back to my card', style: _ts(14, FontWeight.w600, Colors.white)),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
-      ),
-      ),
       ),
     );
   }
@@ -935,56 +1009,25 @@ class _RewardUnlockedPage extends StatelessWidget {
 // Reusable building blocks
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// DC+ brand mark.
-class _DcLogo extends StatelessWidget {
-  final double size;
-  const _DcLogo({required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: size,
-      padding: EdgeInsets.symmetric(horizontal: size * 0.26),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: _C.green,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(size * 0.52),
-          topRight: Radius.circular(size * 0.40),
-          bottomRight: Radius.circular(size * 0.22),
-          bottomLeft: Radius.circular(size * 0.52),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('DC', style: _ts(size * 0.42, FontWeight.w900, Colors.white, height: 1)),
-          Text('+', style: _ts(size * 0.46, FontWeight.w900, _C.logoRed, height: 1)),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoundIconButton extends StatelessWidget {
-  final IconData icon;
+class _GlassBackButton extends StatelessWidget {
   final VoidCallback onTap;
-  const _RoundIconButton({required this.icon, required this.onTap});
+  const _GlassBackButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
       onTap: onTap,
-      customBorder: const CircleBorder(),
       child: Container(
-        width: 36,
-        height: 36,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-          color: Colors.white,
           shape: BoxShape.circle,
-          border: Border.all(color: _C.line),
+          color: Colors.white.withValues(alpha: 0.18),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 1.5),
         ),
-        child: Icon(icon, size: 16, color: _C.green),
+        child: const Center(
+          child: Icon(Icons.arrow_back_ios_new_rounded, size: 17, color: Colors.white),
+        ),
       ),
     );
   }
@@ -1002,36 +1045,59 @@ class _Panel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _C.line),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF02104C).withValues(alpha: 0.16),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: child,
     );
   }
 }
 
-/// Coloured card with the soft "soap bubble" outlines from the mockups.
+/// Gradient card with soft soap-bubble rings matching DrycleanPlus artwork.
 class _BrandCard extends StatelessWidget {
-  final Color color;
+  final List<Color> gradientColors;
   final Color bubbleColor;
   final double bubbleOpacity;
+  final Color? borderColor;
   final double radius;
   final EdgeInsets padding;
   final Widget child;
 
   const _BrandCard({
-    required this.color,
+    required this.gradientColors,
     required this.bubbleColor,
     required this.child,
     this.bubbleOpacity = 0.2,
-    this.radius = 20,
+    this.borderColor,
+    this.radius = 22,
     this.padding = const EdgeInsets.all(16),
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius)),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: gradientColors,
+        ),
+        borderRadius: BorderRadius.circular(radius),
+        border: borderColor != null ? Border.all(color: borderColor!, width: 1.2) : null,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF02104C).withValues(alpha: 0.22),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         child: Stack(
@@ -1117,9 +1183,9 @@ class _StampItem extends StatelessWidget {
         width: d,
         height: d,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: _C.skySoft,
           shape: BoxShape.circle,
-          border: Border.all(color: _C.green, width: 2.2),
+          border: Border.all(color: _C.blue, width: 2.2),
         ),
         alignment: Alignment.center,
         child: Container(
@@ -1132,9 +1198,9 @@ class _StampItem extends StatelessWidget {
     } else {
       circle = CustomPaint(
         painter: _DashedCirclePainter(
-          color: isNext ? _C.green : _C.green.withValues(alpha: 0.4),
-          fill: Colors.white.withValues(alpha: isNext ? 0.9 : 0.4),
-          width: isNext ? 2.2 : 1.8,
+          color: isNext ? _C.blue : _C.blue.withValues(alpha: 0.35),
+          fill: isNext ? _C.skySoft : const Color(0xFFF8FAFC),
+          width: isNext ? 2.2 : 1.7,
         ),
         child: SizedBox(
           width: d,
@@ -1142,7 +1208,7 @@ class _StampItem extends StatelessWidget {
           child: Center(
             child: Text(
               '$step',
-              style: _ts(d * 0.36, FontWeight.w800, isNext ? _C.green : _C.green.withValues(alpha: 0.5)),
+              style: _ts(d * 0.36, FontWeight.w800, isNext ? _C.blue : _C.muted.withValues(alpha: 0.65)),
             ),
           ),
         ),
@@ -1166,7 +1232,7 @@ class _StampItem extends StatelessWidget {
                   child: Container(
                     width: 17,
                     height: 17,
-                    decoration: const BoxDecoration(color: _C.green, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: _C.blue, shape: BoxShape.circle),
                     alignment: Alignment.center,
                     child: Text('$step', style: _ts(9.5, FontWeight.w800, Colors.white, height: 1)),
                   ),
@@ -1179,7 +1245,7 @@ class _StampItem extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             done ? _money(entry!.paidAmount) : (isNext ? 'Next' : ''),
-            style: _ts(10.5, done ? FontWeight.w800 : FontWeight.w700, _C.green),
+            style: _ts(10.5, done ? FontWeight.w800 : FontWeight.w700, _C.navy),
           ),
         ),
       ],

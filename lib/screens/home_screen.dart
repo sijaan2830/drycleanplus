@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -25,21 +26,36 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String _userName = 'Guest';
+  StreamSubscription<User?>? _authSub;
 
   @override
   void initState() {
     super.initState();
     _loadUserName();
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((_) => _loadUserName());
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadUserName() async {
+    final authUser = FirebaseAuth.instance.currentUser;
+    if (authUser == null || authUser.isAnonymous) {
+      if (mounted) setState(() => _userName = 'Guest');
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final fullName = prefs.getString('user_displayName');
+    final fallbackName = (authUser.displayName ?? '').trim();
+    final resolved = (fullName != null && fullName.trim().isNotEmpty)
+        ? fullName.trim()
+        : fallbackName;
     if (!mounted) return;
     setState(() {
-      _userName = (fullName != null && fullName.trim().isNotEmpty)
-          ? fullName.trim().split(' ').first
-          : 'Guest';
+      _userName = resolved.isNotEmpty ? resolved.split(' ').first : 'Welcome';
     });
   }
 

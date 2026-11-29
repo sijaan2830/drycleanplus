@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -6,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../providers/loyalty_provider.dart';
 import '../providers/user_provider.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/sign_in_prompt.dart';
 import 'account_screen.dart';
 import 'faq_screen.dart';
 import 'loyalty_screen.dart';
@@ -148,137 +150,171 @@ class _MoreScreenState extends State<MoreScreen> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 480),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Page Title "More"
-                          Text(
-                            'More',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: -0.8,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Profile Glass Card
-                          _buildProfileCard(),
-                          const SizedBox(height: 12),
-
-                          // Dryclean Plus+ Compact Banner
-                          _buildMembershipBanner(),
-                          const SizedBox(height: 18),
-
-                          // Section: Loyalty Rewards
-                          _buildSectionHeader('Rewards'),
-                          const SizedBox(height: 8),
-                          _buildGroupCard([
-                            Consumer<LoyaltyProvider>(
-                              builder: (_, lp, __) => _buildItemRow(
-                                icon: Icons.card_giftcard_rounded,
-                                title: 'Loyalty Card',
-                                subtitle: lp.availableCredit > 0
-                                    ? '£${lp.availableCredit.toStringAsFixed(2)} free credit ready · ${lp.currentCount}/5 orders'
-                                    : '${lp.currentCount} of 5 paid orders · £${lp.nextRewardBuilding.toStringAsFixed(2)} building',
-                                colorA: const Color(0xFF0B1F5B),
-                                colorB: const Color(0xFF0E5A3E),
-                                onTap: () => _push(const LoyaltyScreen(), routeName: '/loyalty'),
+                      child: StreamBuilder<User?>(
+                        stream: FirebaseAuth.instance.authStateChanges(),
+                        initialData: FirebaseAuth.instance.currentUser,
+                        builder: (context, authSnap) {
+                          final signedIn = isAuthenticatedCustomer(authSnap.data);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Page Title "More"
+                              Text(
+                                'More',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                  letterSpacing: -0.8,
+                                ),
                               ),
-                            ),
-                          ]),
-                          const SizedBox(height: 18),
+                              const SizedBox(height: 14),
 
-                          // Section: Orders
-                          _buildSectionHeader('Orders'),
-                          const SizedBox(height: 8),
-                          _buildGroupCard([
-                            _buildItemRow(
-                              icon: Icons.receipt_long_rounded,
-                              title: 'Orders',
-                              subtitle: 'Track your active orders',
-                              colorA: const Color(0xFF1553D6),
-                              colorB: const Color(0xFF3B82F6),
-                              onTap: () => Navigator.of(context).pushNamed('/orders'),
-                            ),
-                            _buildItemRow(
-                              icon: Icons.history_rounded,
-                              title: 'Past orders',
-                              subtitle: 'Your delivered orders',
-                              colorA: const Color(0xFF4338CA),
-                              colorB: const Color(0xFF6D4AFF),
-                              onTap: () => _push(const PastOrdersScreen(), routeName: '/past_orders'),
-                            ),
-                            _buildItemRow(
-                              icon: Icons.local_offer_rounded,
-                              title: 'Offers',
-                              subtitle: 'Discounts and coupon codes',
-                              colorA: const Color(0xFFE26A00),
-                              colorB: const Color(0xFFFFB400),
-                              onTap: () => _push(const OffersScreen(), routeName: '/offers'),
-                            ),
-                          ]),
-                          const SizedBox(height: 18),
+                              if (signedIn) ...[
+                                // Profile Glass Card
+                                _buildProfileCard(),
+                                const SizedBox(height: 12),
 
-                          // Section: Support
-                          _buildSectionHeader('Support'),
-                          const SizedBox(height: 8),
-                          _buildGroupCard([
-                            _buildItemRow(
-                              icon: Icons.map_outlined,
-                              title: 'Service Areas',
-                              subtitle: 'West Midlands, Nottinghamshire, Yorkshire & Teesside',
-                              colorA: const Color(0xFF0284C7),
-                              colorB: const Color(0xFF38BDF8),
-                              onTap: _showCoverageDialog,
-                            ),
-                            _buildItemRow(
-                              icon: Icons.help_outline_rounded,
-                              title: 'Help & FAQs',
-                              subtitle: 'Frequently asked questions',
-                              colorA: const Color(0xFF0B6E64),
-                              colorB: const Color(0xFF12A38A),
-                              onTap: () => _push(const FAQScreen(), routeName: '/faq'),
-                            ),
-                            _buildItemRow(
-                              icon: Icons.mail_outline_rounded,
-                              title: 'Email Us',
-                              subtitle: 'dilee@drycleanplus.co.uk',
-                              colorA: const Color(0xFF1553D6),
-                              colorB: const Color(0xFF4F95FF),
-                              onTap: () async {
-                                final uri = Uri.parse('mailto:dilee@drycleanplus.co.uk');
-                                try {
-                                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                                } catch (_) {}
-                              },
-                            ),
-                          ]),
-                          const SizedBox(height: 18),
+                                // Dryclean Plus+ Compact Banner
+                                _buildMembershipBanner(),
+                                const SizedBox(height: 18),
 
-                          // Section: Legal
-                          _buildSectionHeader('Legal'),
-                          const SizedBox(height: 8),
-                          _buildGroupCard([
-                            _buildItemRow(
-                              icon: Icons.shield_outlined,
-                              title: 'Privacy Policy',
-                              subtitle: null,
-                              colorA: const Color(0xFF2E4C9E),
-                              colorB: const Color(0xFF5B7BD5),
-                              onTap: () => _push(const PrivacyPolicyScreen(), routeName: '/privacy_policy'),
-                            ),
-                            _buildItemRow(
-                              icon: Icons.description_outlined,
-                              title: 'Terms of Service',
-                              subtitle: null,
-                              colorA: const Color(0xFF2E4C9E),
-                              colorB: const Color(0xFF5B7BD5),
-                              onTap: () => _push(const TermsConditionsScreen(), routeName: '/terms_conditions'),
-                            ),
-                          ]),
-                        ],
+                                // Section: Loyalty Rewards
+                                _buildSectionHeader('Rewards'),
+                                const SizedBox(height: 8),
+                                _buildGroupCard([
+                                  Consumer<LoyaltyProvider>(
+                                    builder: (_, lp, __) => _buildItemRow(
+                                      icon: Icons.card_giftcard_rounded,
+                                      title: 'Loyalty Card',
+                                      subtitle: lp.availableCredit > 0
+                                          ? '£${lp.availableCredit.toStringAsFixed(2)} free credit ready · ${lp.currentCount}/5 orders'
+                                          : '${lp.currentCount} of 5 paid orders · £${lp.nextRewardBuilding.toStringAsFixed(2)} building',
+                                      colorA: const Color(0xFF1553D6),
+                                      colorB: const Color(0xFF0E4733),
+                                      onTap: () => _push(const LoyaltyScreen(), routeName: '/loyalty'),
+                                    ),
+                                  ),
+                                ]),
+                                const SizedBox(height: 18),
+
+                                // Section: Orders
+                                _buildSectionHeader('Orders'),
+                                const SizedBox(height: 8),
+                                _buildGroupCard([
+                                  _buildItemRow(
+                                    icon: Icons.receipt_long_rounded,
+                                    title: 'Orders',
+                                    subtitle: 'Track your active orders',
+                                    colorA: const Color(0xFF1553D6),
+                                    colorB: const Color(0xFF3B82F6),
+                                    onTap: () => Navigator.of(context).pushNamed('/orders'),
+                                  ),
+                                  _buildItemRow(
+                                    icon: Icons.history_rounded,
+                                    title: 'Past orders',
+                                    subtitle: 'Your delivered orders',
+                                    colorA: const Color(0xFF4338CA),
+                                    colorB: const Color(0xFF6D4AFF),
+                                    onTap: () => _push(const PastOrdersScreen(), routeName: '/past_orders'),
+                                  ),
+                                  _buildItemRow(
+                                    icon: Icons.local_offer_rounded,
+                                    title: 'Offers',
+                                    subtitle: 'Discounts and coupon codes',
+                                    colorA: const Color(0xFFE26A00),
+                                    colorB: const Color(0xFFFFB400),
+                                    onTap: () => _push(const OffersScreen(), routeName: '/offers'),
+                                  ),
+                                ]),
+                                const SizedBox(height: 18),
+                              ] else ...[
+                                // Guest Sign-In Card with both Google & Apple Sign-In
+                                SignInPromptCard(
+                                  icon: Icons.verified_user_rounded,
+                                  title: 'Sign in to DrycleanPlus',
+                                  subtitle: 'Access your Account, My Packs, Orders, and 5-Order Loyalty Card with one tap.',
+                                  onSignedIn: (_) {
+                                    if (mounted) setState(() {});
+                                  },
+                                ),
+                                const SizedBox(height: 18),
+
+                                _buildSectionHeader('Offers'),
+                                const SizedBox(height: 8),
+                                _buildGroupCard([
+                                  _buildItemRow(
+                                    icon: Icons.local_offer_rounded,
+                                    title: 'Offers',
+                                    subtitle: 'Discounts and coupon codes',
+                                    colorA: const Color(0xFFE26A00),
+                                    colorB: const Color(0xFFFFB400),
+                                    onTap: () => _push(const OffersScreen(), routeName: '/offers'),
+                                  ),
+                                ]),
+                                const SizedBox(height: 18),
+                              ],
+
+                              // Section: Support
+                              _buildSectionHeader('Support'),
+                              const SizedBox(height: 8),
+                              _buildGroupCard([
+                                _buildItemRow(
+                                  icon: Icons.map_outlined,
+                                  title: 'Service Areas',
+                                  subtitle: 'West Midlands, Nottinghamshire, Yorkshire & Teesside',
+                                  colorA: const Color(0xFF0284C7),
+                                  colorB: const Color(0xFF38BDF8),
+                                  onTap: _showCoverageDialog,
+                                ),
+                                _buildItemRow(
+                                  icon: Icons.help_outline_rounded,
+                                  title: 'Help & FAQs',
+                                  subtitle: 'Frequently asked questions',
+                                  colorA: const Color(0xFF0B6E64),
+                                  colorB: const Color(0xFF12A38A),
+                                  onTap: () => _push(const FAQScreen(), routeName: '/faq'),
+                                ),
+                                _buildItemRow(
+                                  icon: Icons.mail_outline_rounded,
+                                  title: 'Email Us',
+                                  subtitle: 'dilee@drycleanplus.co.uk',
+                                  colorA: const Color(0xFF1553D6),
+                                  colorB: const Color(0xFF4F95FF),
+                                  onTap: () async {
+                                    final uri = Uri.parse('mailto:dilee@drycleanplus.co.uk');
+                                    try {
+                                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                    } catch (_) {}
+                                  },
+                                ),
+                              ]),
+                              const SizedBox(height: 18),
+
+                              // Section: Legal
+                              _buildSectionHeader('Legal'),
+                              const SizedBox(height: 8),
+                              _buildGroupCard([
+                                _buildItemRow(
+                                  icon: Icons.shield_outlined,
+                                  title: 'Privacy Policy',
+                                  subtitle: null,
+                                  colorA: const Color(0xFF2E4C9E),
+                                  colorB: const Color(0xFF5B7BD5),
+                                  onTap: () => _push(const PrivacyPolicyScreen(), routeName: '/privacy_policy'),
+                                ),
+                                _buildItemRow(
+                                  icon: Icons.description_outlined,
+                                  title: 'Terms of Service',
+                                  subtitle: null,
+                                  colorA: const Color(0xFF2E4C9E),
+                                  colorB: const Color(0xFF5B7BD5),
+                                  onTap: () => _push(const TermsConditionsScreen(), routeName: '/terms_conditions'),
+                                ),
+                              ]),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),

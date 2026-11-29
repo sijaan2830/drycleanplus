@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
@@ -89,96 +91,58 @@ class PrepaidPack {
 class PrepaidProvider extends ChangeNotifier {
   List<PrepaidPack> _packs = [];
   bool _isLoading = true;
+  StreamSubscription<User?>? _authSub;
 
   List<PrepaidPack> get packs => _packs;
   List<PrepaidPack> get activePacks => _packs.where((p) => p.isActive).toList();
   bool get isLoading => _isLoading;
   int get activePacksCount => activePacks.length;
 
-  // Initialize from SharedPreferences
+  /// Loads purchased prepaid packs for signed-in accounts only.
+  /// Guest sessions never expose personal or sample packs.
   Future<void> loadPacks() async {
+    _authSub ??= FirebaseAuth.instance.authStateChanges().listen((_) => _refreshForAuth());
+    await _refreshForAuth();
+  }
+
+  Future<void> _refreshForAuth() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) {
+      _packs = [];
+      _isLoading = false;
+      notifyListeners();
+      return;
+    }
+
     _isLoading = true;
     notifyListeners();
-    
+
     final prefs = await SharedPreferences.getInstance();
-    final packsJson = prefs.getString('prepaid_packs');
-    
+    final packsJson = prefs.getString('prepaid_packs_${user.uid}') ?? prefs.getString('prepaid_packs');
+
     if (packsJson != null) {
       final List<dynamic> decoded = jsonDecode(packsJson);
       _packs = decoded.map((json) => PrepaidPack.fromJson(json)).toList();
     } else {
-      // Load sample data if no saved packs
-      _packs = _getSamplePacks();
-      await _savePacks();
+      _packs = [];
     }
-    
+
     _isLoading = false;
     notifyListeners();
   }
 
-  List<PrepaidPack> _getSamplePacks() {
-    return [
-      PrepaidPack(
-        id: '1',
-        name: 'Trousers prepaid pack',
-        description: 'For dry cleaning or wash & iron',
-        itemCount: 5,
-        usedCount: 2,
-        price: 42.00,
-        itemType: 'Trousers',
-        purchasedDate: DateTime.now().subtract(const Duration(days: 15)),
-        expiryDate: DateTime.now().add(const Duration(days: 75)),
-        discounts: [
-          {
-            'count': '5',
-            'label': 'Trousers',
-            'old': '44.75',
-            'new': '42',
-            'off': '6%'
-          },
-          {
-            'count': '10',
-            'label': 'Trousers',
-            'old': '89.50',
-            'new': '80',
-            'off': '11%'
-          },
-        ],
-      ),
-      PrepaidPack(
-        id: '2',
-        name: '2-Piece suits prepaid pack',
-        description: 'For dry cleaning',
-        itemCount: 5,
-        usedCount: 0,
-        price: 71.00,
-        itemType: 'Suit',
-        purchasedDate: DateTime.now().subtract(const Duration(days: 5)),
-        expiryDate: DateTime.now().add(const Duration(days: 85)),
-        discounts: [
-          {
-            'count': '5×2-piece',
-            'label': 'Suit',
-            'old': '74.75',
-            'new': '71',
-            'off': '5%'
-          },
-          {
-            'count': '10×2-piece',
-            'label': 'Suit',
-            'old': '149.50',
-            'new': '135',
-            'off': '10%'
-          },
-        ],
-      ),
-    ];
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _savePacks() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) return;
     final prefs = await SharedPreferences.getInstance();
     final packsJson = jsonEncode(_packs.map((p) => p.toJson()).toList());
-    await prefs.setString('prepaid_packs', packsJson);
+    await prefs.setString('prepaid_packs_${user.uid}', packsJson);
   }
 
   Future<void> addPack(PrepaidPack pack) async {

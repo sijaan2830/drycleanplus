@@ -8,6 +8,7 @@ import '../models/booking_models.dart' as models;
 import '../utils/order_status.dart';
 import '../widgets/order_card_widget.dart';
 import '../widgets/persistent_footer_app.dart';
+import '../widgets/sign_in_prompt.dart';
 import 'track_order_screen.dart';
 
 class PastOrdersScreen extends StatefulWidget {
@@ -77,8 +78,6 @@ class _PastOrdersScreenState extends State<PastOrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -126,18 +125,35 @@ class _PastOrdersScreenState extends State<PastOrdersScreen> {
                   children: [
                     _buildHeader(),
                     Expanded(
-                      child: _isLoading
-                          ? const _PastSkeleton()
-                          : user == null
-                              ? _message(
-                                  icon: Icons.lock_outline_rounded,
-                                  title: 'Sign in required',
-                                  text: 'Please sign in to view your past orders.',
-                                )
-                              : StreamBuilder<QuerySnapshot>(
+                      child: StreamBuilder<User?>(
+                        stream: FirebaseAuth.instance.authStateChanges(),
+                        initialData: FirebaseAuth.instance.currentUser,
+                        builder: (context, authSnap) {
+                          final user = authSnap.data;
+                          if (_isLoading) return const _PastSkeleton();
+                          if (!isAuthenticatedCustomer(user)) {
+                            return SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                              padding: const EdgeInsets.fromLTRB(18, 28, 18, 40),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 480),
+                                  child: SignInPromptCard(
+                                    icon: Icons.history_rounded,
+                                    title: 'Sign in to view past orders',
+                                    subtitle: 'Your delivered order history and official receipts appear here once you sign in.',
+                                    onSignedIn: (_) {
+                                      if (mounted) setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          return StreamBuilder<QuerySnapshot>(
                                   stream: FirebaseFirestore.instance
                                       .collection('orders')
-                                      .where('userId', isEqualTo: user.uid)
+                                      .where('userId', isEqualTo: user!.uid)
                                       .snapshots(),
                                   builder: (context, snapshot) {
                                     if (snapshot.connectionState == ConnectionState.waiting) {
@@ -196,7 +212,9 @@ class _PastOrdersScreenState extends State<PastOrdersScreen> {
                                       },
                                     );
                                   },
-                                ),
+                                );
+                        },
+                      ),
                     ),
                   ],
                 ),

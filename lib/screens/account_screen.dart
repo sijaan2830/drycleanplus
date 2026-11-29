@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/dryclean_loader.dart';
 import '../widgets/persistent_footer_app.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/sign_in_prompt.dart';
 import '../utils/route_helpers.dart';
 import '../providers/booking_provider.dart';
 import '../providers/user_provider.dart';
@@ -144,49 +145,84 @@ class _AccountScreenState extends State<AccountScreen> {
 
                   // Main Content
                   Expanded(
-                    child: Consumer2<BookingProvider, UserProvider>(
-                      builder: (context, booking, user, _) {
-                        final fullName = '${user.firstName} ${user.lastName}'.trim();
-                        final displayName = fullName.isNotEmpty ? fullName : 'Shajedur Rashid';
-                        final initials = _initials(user.firstName, user.lastName);
-                        final email = user.email.isNotEmpty ? user.email : 'shajedurrashid87@gmail.com';
-                        final phone = user.phone.isNotEmpty ? user.phone : '07700 900123';
-
-                        return SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                          padding: const EdgeInsets.fromLTRB(18, 6, 18, 110),
-                          child: Center(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 480),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  // Profile Glass Card (.me)
-                                  _buildProfileHeader(displayName, email, initials),
-                                  const SizedBox(height: 12),
-
-                                  // Address Card (.cd)
-                                  _buildAddressCard(booking),
-                                  const SizedBox(height: 12),
-
-                                  // Contact Details Card (.cd with .g2)
-                                  _buildContactCard(user, phone, email),
-                                  const SizedBox(height: 12),
-
-                                  // Country Card (.cd with UK flag)
-                                  _buildCountryCard(),
-                                  const SizedBox(height: 20),
-
-                                  // Log Out Pill Button (.lo)
-                                  _buildLogoutButton(email),
-                                  const SizedBox(height: 6),
-
-                                  // Delete Account Button (.dl)
-                                  _buildDeleteAccountButton(email),
-                                ],
+                    child: StreamBuilder<User?>(
+                      stream: FirebaseAuth.instance.authStateChanges(),
+                      initialData: FirebaseAuth.instance.currentUser,
+                      builder: (context, authSnap) {
+                        final authUser = authSnap.data ?? FirebaseAuth.instance.currentUser;
+                        if (!isAuthenticatedCustomer(authUser)) {
+                          return SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                            padding: const EdgeInsets.fromLTRB(18, 28, 18, 110),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 480),
+                                child: SignInPromptCard(
+                                  icon: Icons.person_outline_rounded,
+                                  title: 'Sign in to view your account',
+                                  subtitle: 'Sign in with Google or Apple to manage your saved addresses, contact info, orders, and Loyalty rewards.',
+                                  onSignedIn: (_) {
+                                    if (mounted) setState(() {});
+                                  },
+                                ),
                               ),
                             ),
-                          ),
+                          );
+                        }
+
+                        return Consumer2<BookingProvider, UserProvider>(
+                          builder: (context, booking, user, _) {
+                            final fullName = '${user.firstName} ${user.lastName}'.trim();
+                            final authName = (authUser?.displayName ?? '').trim();
+                            final displayName = fullName.isNotEmpty
+                                ? fullName
+                                : (authName.isNotEmpty ? authName : 'Account');
+                            final initials = _initials(
+                              user.firstName.isNotEmpty ? user.firstName : displayName,
+                              user.lastName,
+                            );
+                            final email = user.email.isNotEmpty
+                                ? user.email
+                                : (authUser?.email ?? 'Not provided');
+                            final phone = user.phone.isNotEmpty ? user.phone : 'Not added';
+
+                            return SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                              padding: const EdgeInsets.fromLTRB(18, 6, 18, 110),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 480),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      // Profile Glass Card (.me)
+                                      _buildProfileHeader(displayName, email, initials),
+                                      const SizedBox(height: 12),
+
+                                      // Address Card (.cd)
+                                      _buildAddressCard(booking),
+                                      const SizedBox(height: 12),
+
+                                      // Contact Details Card (.cd with .g2)
+                                      _buildContactCard(user, phone, email),
+                                      const SizedBox(height: 12),
+
+                                      // Country Card (.cd with UK flag)
+                                      _buildCountryCard(),
+                                      const SizedBox(height: 20),
+
+                                      // Log Out Pill Button (.lo)
+                                      _buildLogoutButton(email),
+                                      const SizedBox(height: 6),
+
+                                      // Delete Account Button (.dl)
+                                      _buildDeleteAccountButton(email),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
@@ -410,8 +446,8 @@ class _AccountScreenState extends State<AccountScreen> {
   // ── Contact Details Card (.cd with .g2) ───────────────────────────────────
 
   Widget _buildContactCard(UserProvider user, String phone, String email) {
-    final firstName = user.firstName.isNotEmpty ? user.firstName : 'Shajedur';
-    final lastName = user.lastName.isNotEmpty ? user.lastName : 'Rashid';
+    final firstName = user.firstName.isNotEmpty ? user.firstName : 'Not added';
+    final lastName = user.lastName.isNotEmpty ? user.lastName : 'Not added';
 
     return Container(
       padding: const EdgeInsets.all(14),

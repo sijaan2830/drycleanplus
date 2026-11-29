@@ -146,9 +146,11 @@ class LoyaltyProvider extends ChangeNotifier {
 
     _authSub?.cancel();
     _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
-      _bindUser(user?.uid);
+      final uid = (user != null && !user.isAnonymous) ? user.uid : null;
+      _bindUser(uid);
     });
-    _bindUser(FirebaseAuth.instance.currentUser?.uid);
+    final cur = FirebaseAuth.instance.currentUser;
+    _bindUser((cur != null && !cur.isAnonymous) ? cur.uid : null);
   }
 
   void _bindUser(String? uid) {

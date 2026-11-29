@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,6 +9,7 @@ import '../providers/booking_provider.dart';
 import '../utils/order_status.dart';
 import '../widgets/order_card_widget.dart';
 import '../widgets/persistent_footer_app.dart';
+import '../widgets/sign_in_prompt.dart';
 import 'track_order_screen.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -106,9 +108,31 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   children: [
                     _buildHeader(),
                     Expanded(
-                      child: _isLoading
-                          ? const _SkeletonList()
-                          : Consumer<BookingProvider>(
+                      child: StreamBuilder<User?>(
+                        stream: FirebaseAuth.instance.authStateChanges(),
+                        initialData: FirebaseAuth.instance.currentUser,
+                        builder: (context, authSnap) {
+                          if (!isAuthenticatedCustomer(authSnap.data)) {
+                            return SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                              padding: const EdgeInsets.fromLTRB(18, 28, 18, 40),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 480),
+                                  child: SignInPromptCard(
+                                    icon: Icons.receipt_long_rounded,
+                                    title: 'Sign in to view your orders',
+                                    subtitle: 'Track live pickups, driver arrivals, and order status after signing in with Google or Apple.',
+                                    onSignedIn: (_) {
+                                      if (mounted) setState(() {});
+                                    },
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          if (_isLoading) return const _SkeletonList();
+                          return Consumer<BookingProvider>(
                               builder: (context, provider, _) {
                                 final orders = provider.orders;
                                 final active = orders
@@ -183,7 +207,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   ),
                                 );
                               },
-                            ),
+                            );
+                        },
+                      ),
                     ),
                   ],
                 ),

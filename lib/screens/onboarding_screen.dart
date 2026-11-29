@@ -473,8 +473,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
           _buildGoogleButton(),
           const SizedBox(height: 12),
 
-          // Optional Apple Button (on iOS or if supported)
-          if (defaultTargetPlatform == TargetPlatform.iOS) ...[
+          // Optional Apple Button (on iOS)
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) ...[
             _buildAppleButton(),
             const SizedBox(height: 12),
           ],

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/app_ui.dart';
+import '../widgets/sign_in_prompt.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -82,7 +84,16 @@ class _PrepaidPacksScreenState extends State<PrepaidPacksScreen> {
     super.dispose();
   }
 
-  void _purchasePack(String name, String description, int count, double price, String itemType) {
+  Future<void> _purchasePack(String name, String description, int count, double price, String itemType) async {
+    if (!isAuthenticatedCustomer()) {
+      final cred = await showQuickSignInSheet(
+        context,
+        title: 'Sign in to buy a prepaid pack',
+        subtitle: 'Sign in with Google or Apple so your prepaid pack items and receipts are saved to your account.',
+      );
+      if (cred == null || cred.user == null || !mounted) return;
+    }
+
     // Create a prepaid pack order and navigate to time slots first
     final provider = Provider.of<BookingProvider>(context, listen: false);
     
@@ -161,52 +172,67 @@ class _PrepaidPacksScreenState extends State<PrepaidPacksScreen> {
                           ],
                         ),
                       ),
-                      _buildToggleTabs(),
-                      const SizedBox(height: 8),
-                      Consumer<PrepaidProvider>(
-                        builder: (context, prepaidProvider, child) {
-                          final Widget content;
-                          if (_isInitialLoading || prepaidProvider.isLoading) {
-                            content = KeyedSubtree(key: const ValueKey('loading'), child: _buildSkeletonLoading());
-                          } else if (_isShopTabSelected) {
-                            final active = _prepaidPacks.where((p) => p['isActive'] == true).toList();
-                            content = KeyedSubtree(
-                              key: const ValueKey('shop'),
-                              child: active.isEmpty
-                                  ? Padding(
-                                      padding: const EdgeInsets.all(40),
-                                      child: Center(
-                                        child: Text(
-                                          'No prepaid packs available',
-                                          style: GoogleFonts.inter(fontSize: 16, color: Colors.white.withOpacity(0.7)),
-                                        ),
+                      StreamBuilder<User?>(
+                        stream: FirebaseAuth.instance.authStateChanges(),
+                        initialData: FirebaseAuth.instance.currentUser,
+                        builder: (context, authSnap) {
+                          final signedIn = isAuthenticatedCustomer(authSnap.data);
+                          final showShop = !signedIn || _isShopTabSelected;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (signedIn) ...[
+                                _buildToggleTabs(),
+                                const SizedBox(height: 8),
+                              ],
+                              Consumer<PrepaidProvider>(
+                                builder: (context, prepaidProvider, child) {
+                                  final Widget content;
+                                  if (_isInitialLoading || (signedIn && prepaidProvider.isLoading)) {
+                                    content = KeyedSubtree(key: const ValueKey('loading'), child: _buildSkeletonLoading());
+                                  } else if (showShop) {
+                                    final active = _prepaidPacks.where((p) => p['isActive'] == true).toList();
+                                    content = KeyedSubtree(
+                                      key: const ValueKey('shop'),
+                                      child: active.isEmpty
+                                          ? Padding(
+                                              padding: const EdgeInsets.all(40),
+                                              child: Center(
+                                                child: Text(
+                                                  'No prepaid packs available',
+                                                  style: GoogleFonts.inter(fontSize: 16, color: Colors.white.withOpacity(0.7)),
+                                                ),
+                                              ),
+                                            )
+                                          : Column(
+                                              children: [
+                                                _buildPromoBanner(),
+                                                for (final pack in active)
+                                                  _buildPackSectionFromFirestore(
+                                                    pack['name'] ?? '',
+                                                    pack['description'] ?? '',
+                                                    (pack['discounts'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [],
+                                                  ),
+                                              ],
+                                            ),
+                                    );
+                                  } else {
+                                    content = KeyedSubtree(key: const ValueKey('mine'), child: _buildMyPacksSection(prepaidProvider));
+                                  }
+                                  return AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 280),
+                                    transitionBuilder: (child, anim) => FadeTransition(
+                                      opacity: anim,
+                                      child: SlideTransition(
+                                        position: Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero).animate(anim),
+                                        child: child,
                                       ),
-                                    )
-                                  : Column(
-                                      children: [
-                                        _buildPromoBanner(),
-                                        for (final pack in active)
-                                          _buildPackSectionFromFirestore(
-                                            pack['name'] ?? '',
-                                            pack['description'] ?? '',
-                                            (pack['discounts'] as List<dynamic>?)?.cast<Map<String, dynamic>>() ?? [],
-                                          ),
-                                      ],
                                     ),
-                            );
-                          } else {
-                            content = KeyedSubtree(key: const ValueKey('mine'), child: _buildMyPacksSection(prepaidProvider));
-                          }
-                          return AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 280),
-                            transitionBuilder: (child, anim) => FadeTransition(
-                              opacity: anim,
-                              child: SlideTransition(
-                                position: Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero).animate(anim),
-                                child: child,
+                                    child: content,
+                                  );
+                                },
                               ),
-                            ),
-                            child: content,
+                            ],
                           );
                         },
                       ),
