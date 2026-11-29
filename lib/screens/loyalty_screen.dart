@@ -277,7 +277,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     final recent = <LoyaltyOrderEntry>[
       ...lp.currentRoundOrders.reversed,
       ...lp.rewardHistory.expand((r) => r.orders.reversed),
-    ].take(3).toList();
+    ].take(4).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,7 +292,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         const SizedBox(height: 22),
         Text('Recent orders', style: _ts(17, FontWeight.w800, Colors.white)),
         const SizedBox(height: 10),
-        _buildRecentOrders(recent),
+        _buildRecentOrders(recent, lp.inProgressOrders),
       ],
     );
   }
@@ -301,6 +301,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   Widget _buildProgressCard(LoyaltyProvider lp) {
     final count = lp.currentCount.clamp(0, 5);
     final orders = lp.currentRoundOrders;
+    final inProgress = lp.inProgressOrders;
 
     return _BrandCard(
       gradientColors: const [Color(0xFFFFFFFF), Color(0xFFEAF3FF)],
@@ -313,6 +314,20 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
           Row(
             children: [
               Expanded(child: Text('$count of 5 orders', style: _ts(20, FontWeight.w800, _C.navy))),
+              if (inProgress.isNotEmpty) ...[
+                Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _C.blue,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${inProgress.length} in progress',
+                    style: _ts(11, FontWeight.w800, Colors.white),
+                  ),
+                ),
+              ],
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(
@@ -329,6 +344,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
             builder: (context, c) {
               final slot = c.maxWidth / 6;
               final d = math.min(46.0, slot - 8);
+              final nextIdx = orders.length + inProgress.length;
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -338,7 +354,10 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                         step: i + 1,
                         diameter: d,
                         entry: i < orders.length ? orders[i] : null,
-                        isNext: i == orders.length,
+                        liveOrder: (i >= orders.length && (i - orders.length) < inProgress.length)
+                            ? inProgress[i - orders.length]
+                            : null,
+                        isNext: i == nextIdx,
                       ),
                     ),
                   Expanded(child: _GiftStamp(diameter: d)),
@@ -353,6 +372,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
 
   Widget _buildNextRewardCard(LoyaltyProvider lp) {
     final count = lp.currentCount.clamp(0, 5);
+    final liveSlots = math.min(lp.inProgressCount, 5 - count);
     return _Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,14 +384,28 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          _SegmentBar(filled: count, fillColor: _C.blue, emptyColor: const Color(0xFFE2E8F0)),
-          const SizedBox(height: 10),
-          Text(
-            count == 0
-                ? 'Complete and pay your first order to start building credit.'
-                : '${_money(lp.currentTotalPaid)} spent. Every £1 you pay adds 20p. Your average order is ${_money(lp.averageOrderSoFar)}.',
-            style: _ts(12.5, FontWeight.w500, _C.muted, height: 1.4),
+          _SegmentBar(
+            filled: count,
+            inProgress: liveSlots,
+            fillColor: _C.blue,
+            inProgressColor: const Color(0xFF93C5FD),
+            emptyColor: const Color(0xFFE2E8F0),
           ),
+          const SizedBox(height: 10),
+          if (lp.inProgressCount > 0) ...[
+            Text(
+              '${lp.inProgressCount} active order${lp.inProgressCount == 1 ? '' : 's'} in progress (#${lp.inProgressOrders.first.orderId}). Your stamp & credit lock in automatically once delivered and paid.',
+              style: _ts(12.5, FontWeight.w600, _C.blue, height: 1.4),
+            ),
+            if (count > 0) const SizedBox(height: 4),
+          ],
+          if (count > 0 || lp.inProgressCount == 0)
+            Text(
+              count == 0
+                  ? 'Complete and pay your first order to start building credit.'
+                  : '${_money(lp.currentTotalPaid)} spent. Every £1 you pay adds 20p. Your average order is ${_money(lp.averageOrderSoFar)}.',
+              style: _ts(12.5, FontWeight.w500, _C.muted, height: 1.4),
+            ),
         ],
       ),
     );
@@ -410,8 +444,8 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     );
   }
 
-  Widget _buildRecentOrders(List<LoyaltyOrderEntry> recent) {
-    if (recent.isEmpty) {
+  Widget _buildRecentOrders(List<LoyaltyOrderEntry> recent, List<LoyaltyLiveOrder> liveOrders) {
+    if (recent.isEmpty && liveOrders.isEmpty) {
       return _Panel(
         child: Row(
           children: [
@@ -436,6 +470,39 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Column(
         children: [
+          for (int i = 0; i < liveOrders.length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Order #${liveOrders[i].orderId}', style: _ts(14, FontWeight.w700, _C.ink)),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_shortDate(liveOrders[i].createdAt)} · In progress · Counts on delivery',
+                          style: _ts(11.5, FontWeight.w600, _C.blue),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(color: _C.skySoft, borderRadius: BorderRadius.circular(999)),
+                    child: Text(
+                      liveOrders[i].isEstimate && liveOrders[i].amount <= 0
+                          ? 'In progress'
+                          : _money(liveOrders[i].amount),
+                      style: _ts(12.5, FontWeight.w800, _C.blue),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (i < liveOrders.length - 1 || recent.isNotEmpty) const Divider(height: 1, color: _C.line),
+          ],
           for (int i = 0; i < recent.length; i++) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
@@ -557,7 +624,13 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              _SegmentBar(filled: count, fillColor: _C.blue, emptyColor: const Color(0xFFDCE7F7)),
+              _SegmentBar(
+                filled: count,
+                inProgress: math.min(lp.inProgressCount, 5 - count),
+                fillColor: _C.blue,
+                inProgressColor: const Color(0xFF93C5FD),
+                emptyColor: const Color(0xFFDCE7F7),
+              ),
               const SizedBox(height: 10),
               Text(
                 'Unlocks when order 5 is completed and paid. The amount grows with each order.',
@@ -1139,9 +1212,17 @@ class _BubblePainter extends CustomPainter {
 /// 5-segment progress bar.
 class _SegmentBar extends StatelessWidget {
   final int filled;
+  final int inProgress;
   final Color fillColor;
+  final Color inProgressColor;
   final Color emptyColor;
-  const _SegmentBar({required this.filled, required this.fillColor, required this.emptyColor});
+  const _SegmentBar({
+    required this.filled,
+    this.inProgress = 0,
+    required this.fillColor,
+    this.inProgressColor = const Color(0xFF93C5FD),
+    required this.emptyColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1154,7 +1235,9 @@ class _SegmentBar extends StatelessWidget {
               height: 8,
               margin: EdgeInsets.only(right: i < 4 ? 5 : 0),
               decoration: BoxDecoration(
-                color: i < filled ? fillColor : emptyColor,
+                color: i < filled
+                    ? fillColor
+                    : (i < filled + inProgress ? inProgressColor : emptyColor),
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
@@ -1164,17 +1247,25 @@ class _SegmentBar extends StatelessWidget {
   }
 }
 
-/// One stamp: done (check + amount), next (dashed, highlighted) or upcoming.
+/// One stamp: done (check + amount), live in progress, next (dashed), or upcoming.
 class _StampItem extends StatelessWidget {
   final int step;
   final double diameter;
   final LoyaltyOrderEntry? entry;
+  final LoyaltyLiveOrder? liveOrder;
   final bool isNext;
-  const _StampItem({required this.step, required this.diameter, required this.entry, required this.isNext});
+  const _StampItem({
+    required this.step,
+    required this.diameter,
+    required this.entry,
+    this.liveOrder,
+    required this.isNext,
+  });
 
   @override
   Widget build(BuildContext context) {
     final done = entry != null;
+    final active = !done && liveOrder != null;
     final d = diameter;
 
     Widget circle;
@@ -1194,6 +1285,18 @@ class _StampItem extends StatelessWidget {
           decoration: const BoxDecoration(color: _C.lime, shape: BoxShape.circle),
           child: Icon(Icons.check_rounded, size: d * 0.32, color: Colors.white),
         ),
+      );
+    } else if (active) {
+      circle = Container(
+        width: d,
+        height: d,
+        decoration: BoxDecoration(
+          color: _C.skySoft,
+          shape: BoxShape.circle,
+          border: Border.all(color: _C.blue, width: 2.2),
+        ),
+        alignment: Alignment.center,
+        child: Icon(Icons.schedule_rounded, size: d * 0.44, color: _C.blue),
       );
     } else {
       circle = CustomPaint(
@@ -1215,6 +1318,19 @@ class _StampItem extends StatelessWidget {
       );
     }
 
+    final String caption;
+    if (done) {
+      caption = _money(entry!.paidAmount);
+    } else if (active) {
+      caption = (liveOrder!.isEstimate && liveOrder!.amount <= 0)
+          ? 'Active'
+          : _money(liveOrder!.amount);
+    } else if (isNext) {
+      caption = 'Next';
+    } else {
+      caption = '';
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1225,7 +1341,7 @@ class _StampItem extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               circle,
-              if (done)
+              if (done || active)
                 Positioned(
                   left: -3,
                   top: -3,
@@ -1244,8 +1360,8 @@ class _StampItem extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            done ? _money(entry!.paidAmount) : (isNext ? 'Next' : ''),
-            style: _ts(10.5, done ? FontWeight.w800 : FontWeight.w700, _C.navy),
+            caption,
+            style: _ts(10.5, (done || active) ? FontWeight.w800 : FontWeight.w700, active ? _C.blue : _C.navy),
           ),
         ),
       ],

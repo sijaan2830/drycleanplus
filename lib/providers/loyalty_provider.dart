@@ -75,10 +75,29 @@ class LoyaltyRewardRecord {
   }
 }
 
-/// Real-time Loyalty Card provider streaming `users/{uid}.loyalty`.
+class LoyaltyLiveOrder {
+  final String orderDocId;
+  final String orderId;
+  final String status;
+  final double amount;
+  final bool isEstimate;
+  final DateTime createdAt;
+
+  const LoyaltyLiveOrder({
+    required this.orderDocId,
+    required this.orderId,
+    required this.status,
+    required this.amount,
+    required this.isEstimate,
+    required this.createdAt,
+  });
+}
+
+/// Real-time Loyalty Card provider streaming `users/{uid}.loyalty` and active `orders`.
 class LoyaltyProvider extends ChangeNotifier {
   StreamSubscription<User?>? _authSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _ordersSub;
 
   String? _uid;
   bool _loaded = false;
@@ -91,6 +110,8 @@ class LoyaltyProvider extends ChangeNotifier {
   int _lifetimeQualifyingOrders = 0;
   List<LoyaltyOrderEntry> _currentRoundOrders = const [];
   List<LoyaltyRewardRecord> _rewardHistory = const [];
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _rawOrders = const [];
+  List<LoyaltyLiveOrder> _inProgressOrders = const [];
   LoyaltyRewardRecord? _lastUnlockedReward;
   int _celebratedRound = 0;
   bool _useCreditInCheckout = false;
@@ -106,6 +127,8 @@ class LoyaltyProvider extends ChangeNotifier {
   int get lifetimeQualifyingOrders => _lifetimeQualifyingOrders;
   List<LoyaltyOrderEntry> get currentRoundOrders => _currentRoundOrders;
   List<LoyaltyRewardRecord> get rewardHistory => _rewardHistory;
+  List<LoyaltyLiveOrder> get inProgressOrders => _inProgressOrders;
+  int get inProgressCount => _inProgressOrders.length;
   LoyaltyRewardRecord? get lastUnlockedReward => _lastUnlockedReward;
 
   /// Every £1 spent adds 20p (1/5 of cumulative round spend so far).
@@ -156,6 +179,7 @@ class LoyaltyProvider extends ChangeNotifier {
   void _bindUser(String? uid) {
     if (_uid == uid && _userSub != null) return;
     _userSub?.cancel();
+    _ordersSub?.cancel();
     _uid = uid;
 
     if (uid == null || uid.isEmpty) {
@@ -169,6 +193,8 @@ class LoyaltyProvider extends ChangeNotifier {
       _lifetimeQualifyingOrders = 0;
       _currentRoundOrders = const [];
       _rewardHistory = const [];
+      _rawOrders = const [];
+      _inProgressOrders = const [];
       _lastUnlockedReward = null;
       _useCreditInCheckout = false;
       notifyListeners();
@@ -219,12 +245,89 @@ class LoyaltyProvider extends ChangeNotifier {
         _rewardHistory = const [];
         _lastUnlockedReward = null;
       }
+      _recomputeLiveOrders();
       _loaded = true;
       notifyListeners();
     }, onError: (_) {
       _loaded = true;
       notifyListeners();
     });
+
+    _ordersSub = FirebaseFirestore.instance
+        .collection('orders')
+        .where('userId', isEqualTo: uid)
+        .snapshots()
+        .listen((snap) {
+      _rawOrders = snap.docs;
+      _recomputeLiveOrders();
+      notifyListeners();
+    }, onError: (_) {});
+  }
+
+  void _recomputeLiveOrders() {
+    final syncedDocIds = <String>{
+      for (final o in _currentRoundOrders)
+        if (o.orderDocId.isNotEmpty) o.orderDocId,
+      for (final r in _rewardHistory)
+        for (final o in r.orders)
+          if (o.orderDocId.isNotEmpty) o.orderDocId,
+    };
+    final syncedOrderIds = <String>{
+      for (final o in _currentRoundOrders)
+        if (o.orderId.isNotEmpty) o.orderId,
+      for (final r in _rewardHistory)
+        for (final o in r.orders)
+          if (o.orderId.isNotEmpty) o.orderId,
+    };
+
+    double parseAmt(Object? v) {
+      if (v is num) return v.toDouble();
+      return double.tryParse('${v ?? ''}'.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+    }
+
+    DateTime parseDate(Object? v) {
+      if (v is Timestamp) return v.toDate();
+      if (v is String) return DateTime.tryParse(v) ?? DateTime.now();
+      return DateTime.now();
+    }
+
+    final live = <LoyaltyLiveOrder>[];
+    for (final doc in _rawOrders) {
+      if (doc.id == '--indexes--') continue;
+      final data = doc.data();
+      final oid = '${data['orderId'] ?? ''}'.trim();
+      final status = '${data['status'] ?? 'pending'}'.trim();
+      final norm = status.toLowerCase();
+      if (norm.contains('cancel') || norm.contains('refund')) continue;
+      if (syncedDocIds.contains(doc.id) || (oid.isNotEmpty && syncedOrderIds.contains(oid))) {
+        continue;
+      }
+
+      final bd = data['bookingData'] is Map
+          ? Map<String, dynamic>.from(data['bookingData'])
+          : const <String, dynamic>{};
+      final amt = parseAmt(
+        data['transactionAmount'] ??
+            data['totalAmount'] ??
+            bd['transactionAmount'] ??
+            bd['totalPrice'],
+      );
+      final isEstimate = bd['priceMode'] == 'estimate' &&
+          bd['itemsApproved'] != true &&
+          data['itemsApproved'] != true;
+
+      live.add(LoyaltyLiveOrder(
+        orderDocId: doc.id,
+        orderId: oid.isNotEmpty ? oid : doc.id.substring(0, math.min(6, doc.id.length)).toUpperCase(),
+        status: status,
+        amount: amt,
+        isEstimate: isEstimate,
+        createdAt: parseDate(data['createdAt']),
+      ));
+    }
+
+    live.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _inProgressOrders = live;
   }
 
   Future<void> markRewardCelebrated(int round) async {
@@ -242,6 +345,7 @@ class LoyaltyProvider extends ChangeNotifier {
   void dispose() {
     _authSub?.cancel();
     _userSub?.cancel();
+    _ordersSub?.cancel();
     super.dispose();
   }
 }

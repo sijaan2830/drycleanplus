@@ -12,6 +12,7 @@ import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../utils/guest_helper.dart';
 import '../utils/route_helpers.dart';
+import '../providers/booking_provider.dart';
 import '../providers/user_provider.dart';
 import 'terms_conditions_screen.dart';
 import 'privacy_policy_screen.dart';
@@ -123,6 +124,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> with TickerProvider
       _isGuestLoading = true;
       _vanDriveOut = true;
     });
+
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
+    final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+    await _authService.signOut();
+    await userProvider.clearUserData();
+    bookingProvider.clearBookingData();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('user_displayName', 'Guest');

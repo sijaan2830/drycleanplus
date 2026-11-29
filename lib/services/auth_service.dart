@@ -117,6 +117,13 @@ class AuthService {
 
     try {
       print('Triggering Google Sign-In...');
+      // Clear cached GoogleSignIn account when signing in fresh (e.g. Guest / Logout)
+      // so the system account chooser lets the user select or add any account.
+      if (_auth.currentUser == null) {
+        try {
+          await _googleSignIn.signOut();
+        } catch (_) {}
+      }
       // Trigger the authentication flow
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       

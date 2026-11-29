@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -129,45 +130,85 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Load user data from Firestore specifically
+  // Load user data from Firestore specifically (clearing any previous account's stale cache)
   Future<void> loadUserDataFromFirestore(String userId) async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final authUser = FirebaseAuth.instance.currentUser;
+
+      // Clear previous user's cached fields first so switching accounts never leaks old info.
+      _firstName = '';
+      _lastName = '';
+      _phone = '';
+      _email = '';
+      _companyName = null;
+      _savedAddressId = null;
+      _savedAddressLine1 = null;
+      _savedAddressLine2 = null;
+      _savedCity = null;
+      _savedPostcode = null;
+      _usedCoupons = [];
+
+      await prefs.setString('user_uid', userId);
+      await prefs.remove('saved_address_id');
+      await prefs.remove('saved_address_line1');
+      await prefs.remove('saved_address_line2');
+      await prefs.remove('saved_address_city');
+      await prefs.remove('saved_address_postcode');
+      await prefs.remove('user_companyName');
+
       final docSnapshot = await FirebaseFirestore.instance
           .collection('users')
           .doc(userId)
           .get();
-      
+
       if (docSnapshot.exists) {
         final data = docSnapshot.data()!;
-        final prefs = await SharedPreferences.getInstance();
-        
-        // Save user ID to SharedPreferences
-        await prefs.setString('user_uid', userId);
-        
-        // Update local data
-        _firstName = data['firstName'] ?? '';
-        _lastName = data['lastName'] ?? '';
-        _phone = data['phoneNumber'] ?? '';
-        _email = data['email'] ?? '';
-        _companyName = data['companyName'];
-        
-        // Save to SharedPreferences
-        await prefs.setString('user_firstName', _firstName);
-        await prefs.setString('user_lastName', _lastName);
-        await prefs.setString('user_phone', _phone);
-        await prefs.setString('user_email', _email);
-        if (_companyName != null) {
-          await prefs.setString('user_companyName', _companyName!);
+        _firstName = '${data['firstName'] ?? ''}';
+        _lastName = '${data['lastName'] ?? ''}';
+        _phone = '${data['phoneNumber'] ?? data['phone'] ?? ''}';
+        _email = '${data['email'] ?? authUser?.email ?? ''}';
+        _companyName = data['companyName']?.toString();
+
+        if (data['defaultAddress'] is Map) {
+          final defaultAddress = Map<String, dynamic>.from(data['defaultAddress']);
+          _savedAddressId = defaultAddress['id']?.toString();
+          _savedAddressLine1 = defaultAddress['line1']?.toString();
+          _savedAddressLine2 = defaultAddress['line2']?.toString();
+          _savedCity = defaultAddress['city']?.toString();
+          _savedPostcode = defaultAddress['postalCode']?.toString();
         }
 
-        // Load used coupons
         if (data['usedCoupons'] != null) {
           _usedCoupons = List<String>.from(data['usedCoupons']);
-          await prefs.setStringList('user_usedCoupons', _usedCoupons);
         }
-        
-        notifyListeners();
+      } else if (authUser != null) {
+        final parts = (authUser.displayName ?? '').trim().split(' ');
+        _firstName = parts.isNotEmpty ? parts.first : '';
+        _lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+        _email = authUser.email ?? '';
+        _phone = authUser.phoneNumber ?? '';
       }
+
+      final display = '$_firstName $_lastName'.trim();
+      await prefs.setString('user_displayName', display.isNotEmpty ? display : (authUser?.displayName ?? ''));
+      await prefs.setString('user_firstName', _firstName);
+      await prefs.setString('user_lastName', _lastName);
+      await prefs.setString('user_phone', _phone);
+      await prefs.setString('user_email', _email);
+      if (_companyName != null && _companyName!.isNotEmpty) {
+        await prefs.setString('user_companyName', _companyName!);
+      }
+      if (_savedAddressLine1 != null && _savedAddressLine1!.isNotEmpty) {
+        await prefs.setString('saved_address_id', _savedAddressId ?? '');
+        await prefs.setString('saved_address_line1', _savedAddressLine1 ?? '');
+        await prefs.setString('saved_address_line2', _savedAddressLine2 ?? '');
+        await prefs.setString('saved_address_city', _savedCity ?? '');
+        await prefs.setString('saved_address_postcode', _savedPostcode ?? '');
+      }
+      await prefs.setStringList('user_usedCoupons', _usedCoupons);
+
+      notifyListeners();
     } catch (e) {
       print('Error loading user data from Firestore: $e');
     }
@@ -313,27 +354,40 @@ class UserProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Clear all user data
+  // Clear all user data (including saved addresses & uid so new sessions start clean)
   Future<void> clearUserData() async {
     final prefs = await SharedPreferences.getInstance();
-    
+
+    await prefs.remove('user_uid');
+    await prefs.remove('user_displayName');
     await prefs.remove('user_firstName');
     await prefs.remove('user_lastName');
     await prefs.remove('user_phone');
     await prefs.remove('user_email');
     await prefs.remove('user_customerType');
     await prefs.remove('user_companyName');
-    
+    await prefs.remove('user_photoURL');
+    await prefs.remove('user_usedCoupons');
+    await prefs.remove('saved_address_id');
+    await prefs.remove('saved_address_line1');
+    await prefs.remove('saved_address_line2');
+    await prefs.remove('saved_address_city');
+    await prefs.remove('saved_address_postcode');
+    await prefs.remove('guest_checkout_uid');
+
     _firstName = '';
     _lastName = '';
     _phone = '';
     _email = '';
     _customerType = 'individual';
     _companyName = null;
+    _savedAddressId = null;
+    _savedAddressLine1 = null;
+    _savedAddressLine2 = null;
+    _savedCity = null;
+    _savedPostcode = null;
     _usedCoupons = [];
-    
-    await prefs.remove('user_usedCoupons');
-    
+
     notifyListeners();
   }
 

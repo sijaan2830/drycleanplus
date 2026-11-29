@@ -127,9 +127,19 @@ class LoyaltyMiniCard extends StatelessWidget {
   // ───────────────────────── Building (no credit yet) ─────────────────────────
   Widget _buildingCard(LoyaltyProvider lp, int count) {
     final remaining = lp.ordersRemaining;
-    final subtitle = count == 0
-        ? 'Complete 5 orders, get the average FREE'
-        : '$count of 5 orders · $remaining to go';
+    final inProg = lp.inProgressCount;
+    final liveSlots = (count + inProg).clamp(0, 5);
+    final String subtitle;
+    if (inProg > 0) {
+      final firstId = lp.inProgressOrders.first.orderId;
+      subtitle = count == 0
+          ? 'Order #$firstId in progress · Stamp 1/5'
+          : '$count/5 done · $inProg order${inProg == 1 ? '' : 's'} in progress';
+    } else if (count == 0) {
+      subtitle = 'Complete 5 orders, get the average FREE';
+    } else {
+      subtitle = '$count of 5 orders · $remaining to go';
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
@@ -180,7 +190,11 @@ class LoyaltyMiniCard extends StatelessWidget {
           Row(
             children: [
               for (int i = 0; i < 5; i++) ...[
-                _stampDot(done: i < count, next: i == count),
+                _stampDot(
+                  done: i < count,
+                  inProgress: i >= count && i < liveSlots,
+                  next: i == liveSlots,
+                ),
                 const SizedBox(width: 6),
               ],
               _giftDot(),
@@ -190,10 +204,10 @@ class LoyaltyMiniCard extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: count == 0
                       ? Text(
-                          'Average order FREE',
+                          inProg > 0 ? 'Live tracking' : 'Average order FREE',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: _ts(11.5, FontWeight.w700, _green),
+                          style: _ts(11.5, FontWeight.w700, inProg > 0 ? const Color(0xFF1553D6) : _green),
                         )
                       : Text.rich(
                           TextSpan(
@@ -215,16 +229,21 @@ class LoyaltyMiniCard extends StatelessWidget {
   }
 
   // ───────────────────────── Small pieces ─────────────────────────
-  Widget _stampDot({required bool done, required bool next}) {
+  Widget _stampDot({required bool done, required bool inProgress, required bool next}) {
+    const blue = Color(0xFF1553D6);
     return Container(
       width: 22,
       height: 22,
       decoration: BoxDecoration(
-        color: done ? _lime : (next ? Colors.white : _emptyDot),
+        color: done ? _lime : (inProgress ? const Color(0xFFE8F0FF) : (next ? Colors.white : _emptyDot)),
         shape: BoxShape.circle,
-        border: next ? Border.all(color: _green, width: 1.8) : null,
+        border: inProgress
+            ? Border.all(color: blue, width: 1.8)
+            : (next ? Border.all(color: _green, width: 1.8) : null),
       ),
-      child: done ? const Icon(Icons.check_rounded, size: 13, color: Colors.white) : null,
+      child: done
+          ? const Icon(Icons.check_rounded, size: 13, color: Colors.white)
+          : (inProgress ? const Icon(Icons.schedule_rounded, size: 12, color: blue) : null),
     );
   }
 

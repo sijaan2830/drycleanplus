@@ -200,6 +200,22 @@ class BookingProvider extends ChangeNotifier {
     _addressesSubscription?.cancel();
     _ordersSubscription?.cancel();
     _userDataSubscription?.cancel();
+
+    // Reset profile & order caches whenever switching/clearing user session
+    _userAddresses = [];
+    _userDefaultAddress = null;
+    _orders = [];
+    _userFirstName = '';
+    _userLastName = '';
+    _userEmail = '';
+    _userPhone = '';
+    _userOrderCount = 0;
+    _userUsedCoupons = [];
+    notifyListeners();
+
+    if (_listeningUserId == null || _listeningUserId!.isEmpty) {
+      return;
+    }
     
     // Listen to user addresses
     _addressesSubscription = _firestoreService.getAddressesStream().listen(
