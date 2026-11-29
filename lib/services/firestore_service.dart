@@ -1,8 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:drycleanplus_app/models/booking_models.dart' as models;
 import 'package:flutter/material.dart';
 
 /// FirestoreService handles all Firestore database operations
@@ -764,54 +761,19 @@ class FirestoreService {
     return null;
   }
 
-  /// Resolve an authenticated UID (signing in anonymously if needed for guest
-  /// checkout) or fall back to a persisted guest ID so order placement works
-  /// seamlessly for both signed-in and guest users.
-  Future<String> _resolveOrderUserId() async {
-    if (_userId != null && _userId!.isNotEmpty) return _userId!;
-
-    try {
-      final cred = await _auth.signInAnonymously().timeout(
-        const Duration(seconds: 6),
-      );
-      final anonUid = cred.user?.uid;
-      if (anonUid != null && anonUid.isNotEmpty) {
-        try {
-          await _usersCollection.doc(anonUid).set({
-            'uid': anonUid,
-            'isGuest': true,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        } catch (e) {
-          debugPrint('Non-fatal guest profile creation error: $e');
-        }
-        return anonUid;
-      }
-    } catch (e) {
-      debugPrint('Anonymous sign-in unavailable during order creation: $e');
-    }
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedUid = prefs.getString('user_uid');
-      if (savedUid != null && savedUid.isNotEmpty) return savedUid;
-      final existingGuestId = prefs.getString('guest_checkout_uid');
-      if (existingGuestId != null && existingGuestId.isNotEmpty) {
-        return existingGuestId;
-      }
-      final newGuestId = 'app_guest_${DateTime.now().millisecondsSinceEpoch}';
-      await prefs.setString('guest_checkout_uid', newGuestId);
-      return newGuestId;
-    } catch (_) {
-      return 'app_guest_${DateTime.now().millisecondsSinceEpoch}';
-    }
-  }
-
-  /// Create order
+  /// Create order (requires an authenticated customer account)
   Future<String?> createOrder(Map<String, dynamic> orderData) async {
-    final effectiveUserId = await _resolveOrderUserId();
+    final uid = _userId;
+    if (uid == null || uid.isEmpty) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'unauthenticated',
+        message: 'Please sign in with Google or Apple to place your order.',
+      );
+    }
+
     print('Creating order with data: $orderData');
-    print('User ID: $effectiveUserId (auth uid: $_userId)');
+    print('User ID: $uid');
 
     // Extract discount code for easier querying if it exists in bookingData
     String? discountCode;
@@ -821,8 +783,7 @@ class FirestoreService {
 
     final docRef = await _ordersCollection.add({
       ...orderData,
-      'userId': effectiveUserId,
-      if (_userId == null) 'isGuestOrder': true,
+      'userId': uid,
       'discountCode': discountCode, // Root level for easy one-time use checking
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),

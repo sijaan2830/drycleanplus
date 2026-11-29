@@ -227,11 +227,11 @@ class BookingProvider extends ChangeNotifier {
           ),
         );
         
-        // Update booking data with user addresses
+        // Update booking data with user addresses without overwriting an active selection
         if (_userAddresses.isNotEmpty) {
           _bookingData = _bookingData.copyWith(
             addresses: _userAddresses,
-            selectedAddress: _userDefaultAddress,
+            selectedAddress: _bookingData.selectedAddress ?? _userDefaultAddress,
           );
         }
         
@@ -292,13 +292,15 @@ class BookingProvider extends ChangeNotifier {
                 ? List<String>.from(data['usedCoupons'])
                 : [];
             
-            // Update booking data with user contact info
-            if (_userFirstName.isNotEmpty) {
+            // Update booking data only for missing contact fields so checkout edits are preserved
+            if (_userFirstName.isNotEmpty || _userEmail.isNotEmpty) {
+              final keepEntered = _bookingData.firstName.trim().isNotEmpty &&
+                  _bookingData.phone.trim().isNotEmpty;
               _bookingData = _bookingData.copyWith(
-                firstName: _userFirstName,
-                lastName: _userLastName,
-                email: _userEmail,
-                phone: _userPhone,
+                firstName: keepEntered ? _bookingData.firstName : _userFirstName,
+                lastName: keepEntered ? _bookingData.lastName : _userLastName,
+                email: _bookingData.email.trim().isNotEmpty ? _bookingData.email : _userEmail,
+                phone: keepEntered ? _bookingData.phone : _userPhone,
               );
             }
             

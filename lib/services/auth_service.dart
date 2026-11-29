@@ -54,19 +54,6 @@ class AuthService {
   // Get user ID
   String? get uid => _auth.currentUser?.uid;
 
-  /// Ensure a Firebase Auth session exists for guest checkout (no-op if already signed in).
-  Future<User?> signInAnonymouslyIfNeeded() async {
-    if (_auth.currentUser != null) return _auth.currentUser;
-    if (!_isFirebaseInitialized()) return null;
-    try {
-      final cred = await _auth.signInAnonymously();
-      return cred.user;
-    } catch (e) {
-      debugPrint('Anonymous sign-in skipped/unavailable: $e');
-      return null;
-    }
-  }
-
   /// Sign in with Apple (Mandatory for App Store Guideline 4.8)
   Future<UserCredential?> signInWithApple() async {
     if (!_isFirebaseInitialized()) {
