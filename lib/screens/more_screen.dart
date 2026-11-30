@@ -332,9 +332,25 @@ class _MoreScreenState extends State<MoreScreen> {
   Widget _buildProfileCard() {
     return Consumer<UserProvider>(
       builder: (context, user, _) {
-        final name = '${user.firstName} ${user.lastName}'.trim();
-        final a = user.firstName.trim().isNotEmpty ? user.firstName.trim()[0] : '';
-        final b = user.lastName.trim().isNotEmpty ? user.lastName.trim()[0] : '';
+        final authUser = FirebaseAuth.instance.currentUser;
+        final rawName = '${user.firstName} ${user.lastName}'.trim();
+        final authName = (authUser?.displayName ?? '').trim();
+        final displayName = rawName.isNotEmpty
+            ? rawName
+            : (authName.isNotEmpty ? authName : 'Account');
+        final emailText = user.email.isNotEmpty
+            ? user.email
+            : ((authUser?.email ?? '').trim().isNotEmpty
+                ? authUser!.email!.trim()
+                : 'Manage your details & address');
+
+        final parts = displayName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+        final a = user.firstName.trim().isNotEmpty
+            ? user.firstName.trim()[0]
+            : (parts.isNotEmpty ? parts.first[0] : '');
+        final b = user.lastName.trim().isNotEmpty
+            ? user.lastName.trim()[0]
+            : (parts.length > 1 ? parts[1][0] : '');
         final initials = (a + b).toUpperCase();
         final displayInitials = initials.isNotEmpty ? initials : 'U';
 
@@ -405,7 +421,7 @@ class _MoreScreenState extends State<MoreScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        name.isEmpty ? 'Your Account' : name,
+                        displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
@@ -417,7 +433,7 @@ class _MoreScreenState extends State<MoreScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        user.email.isNotEmpty ? user.email : 'Manage your details & address',
+                        emailText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(

@@ -699,7 +699,7 @@ class FirestoreService {
     }
   }
 
-  /// Update user contact information
+  /// Update user contact information without overwriting existing email with blank text
   Future<void> updateUserContactInfo({
     required String firstName,
     required String lastName,
@@ -708,16 +708,21 @@ class FirestoreService {
   }) async {
     try {
       if (_userId == null) return;
-      
-      await _usersCollection.doc(_userId).set({
+
+      final payload = <String, dynamic>{
         'firstName': firstName,
         'lastName': lastName,
-        'email': email,
         'phone': phone,
+        'phoneNumber': phone,
         'contactUpdatedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      
+      };
+      if (email.trim().isNotEmpty) {
+        payload['email'] = email.trim();
+      }
+
+      await _usersCollection.doc(_userId).set(payload, SetOptions(merge: true));
+
       print('User contact info updated');
     } catch (e) {
       print('Error updating user contact info: $e');

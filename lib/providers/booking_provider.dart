@@ -194,6 +194,7 @@ class BookingProvider extends ChangeNotifier {
   }
 
   void _bindUserStreams() {
+    final prevUid = _listeningUserId;
     _listeningUserId = _firestoreService.userId;
 
     // Cancel existing subscriptions to prevent duplicates
@@ -201,7 +202,14 @@ class BookingProvider extends ChangeNotifier {
     _ordersSubscription?.cancel();
     _userDataSubscription?.cancel();
 
-    // Reset profile & order caches whenever switching/clearing user session
+    // Reset profile & order caches whenever switching/clearing user session.
+    // Clear in-progress booking draft whenever leaving a previous signed-in account
+    // so one account's name/address/orders never bleed into another.
+    if (prevUid != null && prevUid != _listeningUserId) {
+      _bookingData = models.BookingData();
+      _selectedService = null;
+    }
+    _lastPlacedOrder = null;
     _userAddresses = [];
     _userDefaultAddress = null;
     _orders = [];
@@ -689,6 +697,9 @@ class BookingProvider extends ChangeNotifier {
     setLoading(true);
 
     try {
+      if (_listeningUserId != _firestoreService.userId) {
+        _bindUserStreams();
+      }
       final orderId = await _generateOrderId();
       final isPrepaidPack = _selectedService == 'Prepaid Pack';
       final prepaidPackName = _bookingData.prepaidPackName ?? '';
@@ -699,11 +710,25 @@ class BookingProvider extends ChangeNotifier {
         servicesList.add(_selectedService!);
       }
 
+      // Resolve best non-empty email so Apple Sign-In / Google Sign-In receipts & PDF invoices always deliver.
+      final authUser = FirebaseAuth.instance.currentUser;
+      final providerEmail = authUser?.providerData
+              .map((p) => (p.email ?? '').trim())
+              .firstWhere((e) => e.contains('@'), orElse: () => '') ??
+          '';
+      final resolvedEmail = [
+        _bookingData.email.trim(),
+        _userEmail.trim(),
+        (authUser?.email ?? '').trim(),
+        providerEmail,
+      ].firstWhere((e) => e.contains('@'), orElse: () => '');
+
       // Total = items - discount + service fee + delivery fee - loyalty credit (no tax).
       final orderData = _bookingData.copyWith(
         paymentMethod: paymentMethod,
         paymentStatus: paymentStatus,
         selectedServices: servicesList,
+        email: resolvedEmail,
         loyaltyCreditUsed: loyaltyCreditToUse,
         loyaltyCreditRequested: loyaltyCreditRequested,
       );
@@ -910,6 +935,7 @@ class BookingProvider extends ChangeNotifier {
   void clearBookingData() {
     _bookingData = models.BookingData();
     _selectedService = null;
+    _lastPlacedOrder = null;
     notifyListeners();
   }
 

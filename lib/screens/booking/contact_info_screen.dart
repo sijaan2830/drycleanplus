@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -30,13 +31,16 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
   final TextEditingController _companyNameController = TextEditingController();
   final TextEditingController _taxNumberController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
 
   bool get _isFormValid {
     final fn = _firstNameController.text.trim();
     final ln = _lastNameController.text.trim();
     final phDigits = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+    final em = _emailController.text.trim();
+    final emailOk = em.isEmpty || (em.contains('@') && em.contains('.'));
 
-    final baseValid = fn.isNotEmpty && ln.isNotEmpty && phDigits.length >= 7;
+    final baseValid = fn.isNotEmpty && ln.isNotEmpty && phDigits.length >= 7 && emailOk;
     if (!_isIndividual) {
       return baseValid && _companyNameController.text.trim().isNotEmpty;
     }
@@ -73,6 +77,13 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
         _isIndividual = bookingProvider.bookingData.customerType != 'company';
         _companyNameController.text = bookingProvider.bookingData.companyName ?? '';
       }
+      final resolvedEmail = [
+        bookingProvider.bookingData.email.trim(),
+        userProvider.email.trim(),
+        bookingProvider.userEmail.trim(),
+        (FirebaseAuth.instance.currentUser?.email ?? '').trim(),
+      ].firstWhere((e) => e.contains('@'), orElse: () => '');
+      _emailController.text = resolvedEmail;
       setState(() {});
     });
 
@@ -81,6 +92,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
     _companyNameController.addListener(() => setState(() {}));
     _taxNumberController.addListener(() => setState(() {}));
     _phoneController.addListener(() => setState(() {}));
+    _emailController.addListener(() => setState(() {}));
   }
 
   @override
@@ -90,6 +102,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
     _companyNameController.dispose();
     _taxNumberController.dispose();
     _phoneController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -102,13 +115,18 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
     final fn = _firstNameController.text.trim();
     final ln = _lastNameController.text.trim();
     final ph = _phoneController.text.trim();
+    final em = _emailController.text.trim().isNotEmpty
+        ? _emailController.text.trim()
+        : (bookingProvider.userEmail.isNotEmpty
+            ? bookingProvider.userEmail
+            : (FirebaseAuth.instance.currentUser?.email ?? '').trim());
     final cn = !_isIndividual ? _companyNameController.text.trim() : null;
     final cType = _isIndividual ? 'individual' : 'company';
 
     await bookingProvider.updateContactInfoInFirestore(
       firstName: fn,
       lastName: ln,
-      email: bookingProvider.userEmail,
+      email: em,
       phone: ph,
     );
 
@@ -116,6 +134,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
       firstName: fn,
       lastName: ln,
       phone: ph,
+      email: em.isNotEmpty ? em : null,
       customerType: cType,
       companyName: cn,
     );
@@ -123,7 +142,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
     bookingProvider.updateContactInfo(
       firstName: fn,
       lastName: ln,
-      email: bookingProvider.userEmail,
+      email: em,
       phone: ph,
       customerType: cType,
       companyName: cn,
@@ -676,6 +695,14 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
                                                     ),
                                                   ),
                                                 ],
+                                              ),
+
+                                              const SizedBox(height: 12),
+
+                                              _buildInput(
+                                                controller: _emailController,
+                                                label: 'Email (for receipts & invoices)',
+                                                keyboardType: TextInputType.emailAddress,
                                               ),
                                             ],
                                           ),

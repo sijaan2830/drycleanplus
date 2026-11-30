@@ -86,6 +86,43 @@ async function logEmailHistory(orderDocId, type, result, recipientEmail) {
   }
 }
 
+/**
+ * Resolve customer recipient email from the order document, falling back to
+ * users/{uid} and Firebase Auth user record (fixes Apple Sign-In repeat logins).
+ */
+async function resolveRecipientEmail(order = {}) {
+  const direct = String(order.bookingData?.email || order.email || '').trim();
+  if (direct.includes('@')) return direct;
+
+  const uid = String(order.userId || '').trim();
+  if (!uid || uid === 'website_guest' || uid === 'dummy') return '';
+
+  try {
+    const userSnap = await db.collection('users').doc(uid).get();
+    const docEmail = String(userSnap.get('email') || '').trim();
+    if (docEmail.includes('@')) return docEmail;
+  } catch (err) {
+    logger.warn('Failed reading users/{uid} email fallback', { uid, error: err.message });
+  }
+
+  try {
+    const authUser = await admin.auth().getUser(uid);
+    const authEmail = String(
+      authUser.email ||
+      (authUser.providerData || []).find((p) => p && p.email)?.email ||
+      ''
+    ).trim();
+    if (authEmail.includes('@')) {
+      await db.collection('users').doc(uid).set({ email: authEmail }, { merge: true }).catch(() => {});
+      return authEmail;
+    }
+  } catch (err) {
+    logger.warn('Failed reading Firebase Auth email fallback', { uid, error: err.message });
+  }
+
+  return '';
+}
+
 // ---------------------------------------------------------------- order status changed
 exports.onOrderStatusChange = onDocumentUpdated('orders/{orderId}', async (event) => {
   const before = event.data?.before?.data() || {};
@@ -102,7 +139,7 @@ exports.onOrderStatusChange = onDocumentUpdated('orders/{orderId}', async (event
 
   // 2. Automated Resend Emails on critical milestones
   const normalizedStatus = norm(after.status);
-  const recipient = after.bookingData?.email || after.email;
+  const recipient = await resolveRecipientEmail(after);
 
   if (normalizedStatus === 'awaiting_approval') {
     logger.info('Sending item approval email', { orderDocId, orderId: after.orderId, recipient });
@@ -125,11 +162,13 @@ exports.onOrderCreated = onDocumentCreated('orders/{orderId}', async (event) => 
   await notifyCustomer(order.userId, orderPlacedMessage(order), orderDocId, order);
 
   // 2. Automated booking confirmation email (sent to app users AND website guests!)
-  const recipient = order.bookingData?.email || order.email;
+  const recipient = await resolveRecipientEmail(order);
   if (recipient) {
     logger.info('Sending booking confirmation email', { orderDocId, orderId: order.orderId, recipient });
     const res = await sendOrderEmail({ type: 'order_confirmed', order, orderDocId, recipientEmail: recipient });
     await logEmailHistory(orderDocId, 'order_confirmed', res, recipient);
+  } else {
+    logger.warn('No recipient email resolved for order confirmation', { orderDocId, orderId: order.orderId, userId: order.userId });
   }
 });
 
@@ -183,7 +222,7 @@ exports.sendOrderEmailManual = onCall(async (request) => {
   if (!snap.exists) throw new HttpsError('not-found', 'Order document does not exist.');
 
   const order = snap.data();
-  const recipient = order.bookingData?.email || order.email;
+  const recipient = await resolveRecipientEmail(order);
   const res = await sendOrderEmail({ type, order, orderDocId, recipientEmail: recipient });
   await logEmailHistory(orderDocId, `manual_${type}`, res, recipient);
 

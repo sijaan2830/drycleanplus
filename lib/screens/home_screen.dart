@@ -5,11 +5,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/app_ui.dart';
 import '../widgets/live_order_banner.dart';
 import '../widgets/loyalty_mini_card.dart';
+import '../widgets/sign_in_prompt.dart';
 import '../widgets/sparkling_overlay.dart';
 import '../widgets/dryclean_washing_machine.dart';
 import 'service_overview_screen.dart';
@@ -25,38 +27,16 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  String _userName = 'Guest';
-  StreamSubscription<User?>? _authSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUserName();
-    _authSub = FirebaseAuth.instance.authStateChanges().listen((_) => _loadUserName());
-  }
-
-  @override
-  void dispose() {
-    _authSub?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _loadUserName() async {
-    final authUser = FirebaseAuth.instance.currentUser;
-    if (authUser == null || authUser.isAnonymous) {
-      if (mounted) setState(() => _userName = 'Guest');
-      return;
+  String _resolveGreetingName(User? authUser, UserProvider user) {
+    if (!isAuthenticatedCustomer(authUser)) return 'Guest';
+    if (user.firstName.trim().isNotEmpty) {
+      return user.firstName.trim().split(RegExp(r'\s+')).first;
     }
-    final prefs = await SharedPreferences.getInstance();
-    final fullName = prefs.getString('user_displayName');
-    final fallbackName = (authUser.displayName ?? '').trim();
-    final resolved = (fullName != null && fullName.trim().isNotEmpty)
-        ? fullName.trim()
-        : fallbackName;
-    if (!mounted) return;
-    setState(() {
-      _userName = resolved.isNotEmpty ? resolved.split(' ').first : 'Welcome';
-    });
+    final display = (authUser?.displayName ?? '').trim();
+    if (display.isNotEmpty) return display.split(RegExp(r'\s+')).first;
+    final email = (authUser?.email ?? '').trim();
+    if (email.contains('@')) return email.split('@').first;
+    return 'Welcome';
   }
 
   String get _greeting {
@@ -194,17 +174,31 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                _userName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 29,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: -0.6,
-                ),
+              StreamBuilder<User?>(
+                stream: FirebaseAuth.instance.authStateChanges(),
+                initialData: FirebaseAuth.instance.currentUser,
+                builder: (context, authSnap) {
+                  return Consumer<UserProvider>(
+                    builder: (context, user, _) {
+                      final name = _resolveGreetingName(
+                        authSnap.data ?? FirebaseAuth.instance.currentUser,
+                        user,
+                      );
+                      return Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 29,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.6,
+                        ),
+                      );
+                    },
+                  );
+                },
               ),
               const SizedBox(height: 8),
               Text(

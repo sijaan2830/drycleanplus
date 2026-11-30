@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
@@ -1471,9 +1472,15 @@ class _ServiceOverviewScreenState extends State<ServiceOverviewScreen> {
           ),
         );
       }
+      final resolvedEmail = userProvider.email.isNotEmpty
+          ? userProvider.email
+          : (bookingProvider.userEmail.isNotEmpty
+              ? bookingProvider.userEmail
+              : (FirebaseAuth.instance.currentUser?.email ?? ''));
       bookingProvider.updateContactInfo(
         firstName: userProvider.firstName,
         lastName: userProvider.lastName,
+        email: resolvedEmail,
         phone: userProvider.phone,
         customerType: userProvider.customerType,
         companyName: userProvider.companyName,

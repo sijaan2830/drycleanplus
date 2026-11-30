@@ -4,10 +4,12 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'package:flutter/material.dart';
+import '../firebase_options.dart';
 import '../screens/track_driver_screen.dart';
 import '../utils/order_status.dart';
 import '../utils/route_helpers.dart'; // To access global navigatorKey
@@ -103,6 +105,14 @@ class PushNotificationService {
         print('PUSH: App opened from notification');
         _handleNotificationClick(message.data);
       });
+
+      // Handle Cold-Start (when notification launches app from killed state)
+      final initialMessage = await _fcm.getInitialMessage();
+      if (initialMessage != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _handleNotificationClick(initialMessage.data);
+        });
+      }
     } catch (e) {
       print('PushNotificationService initialization error: $e');
     }
@@ -111,22 +121,28 @@ class PushNotificationService {
   static void _setupFCMTokenAndTopics() {
     // Always sync auth + real-time Firestore notification listener (works even if APNS/Blaze isn't active)
     FirebaseAuth.instance.authStateChanges().listen((User? user) async {
-      _listenToInAppNotifications(user);
-      if (user != null) {
-        await updateUserToken(user.uid);
+      final activeUser = (user != null && !user.isAnonymous) ? user : null;
+      _listenToInAppNotifications(activeUser);
+      if (activeUser != null) {
+        await updateUserToken(activeUser.uid);
       }
     });
 
-    // Keep FCM token synced when refreshed (critical on iOS when APNS arrives late)
+    // Keep FCM token & topics synced when refreshed (critical on iOS when APNS arrives late)
     _tokenRefreshSub?.cancel();
     _tokenRefreshSub = _fcm.onTokenRefresh.listen((newToken) async {
       final user = FirebaseAuth.instance.currentUser;
-      if (user != null && user.uid.isNotEmpty) {
+      if (user != null && !user.isAnonymous && user.uid.isNotEmpty) {
         await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
           'fcmToken': newToken,
+          'fcmPlatform': Platform.operatingSystem,
           'lastTokenSync': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
+      try {
+        await _fcm.subscribeToTopic('offers');
+        await _fcm.subscribeToTopic('prepaid_packs');
+      } catch (_) {}
     });
 
     Future.microtask(() async {
@@ -149,7 +165,7 @@ class PushNotificationService {
         }
 
         final currentUser = FirebaseAuth.instance.currentUser;
-        if (currentUser != null) {
+        if (currentUser != null && !currentUser.isAnonymous) {
           await updateUserToken(currentUser.uid);
         }
 
@@ -163,6 +179,24 @@ class PushNotificationService {
         print('FCM Token / Topics setup notice: $e');
       }
     });
+  }
+
+  /// Detaches the device FCM token on sign-out / guest switch so a logged-out
+  /// or killed app never receives notifications belonging to a previous account.
+  static Future<void> clearUserToken(String? userId) async {
+    _inboxSub?.cancel();
+    _inboxSub = null;
+    _seenDocIds.clear();
+    _initialInboxLoaded = false;
+    if (userId == null || userId.isEmpty) return;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(userId).set({
+        'fcmToken': FieldValue.delete(),
+        'lastTokenSync': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      print('PUSH: Error clearing FCM token on logout: $e');
+    }
   }
 
   /// Watches `users/{uid}/notifications` in real-time so status changes written
@@ -369,6 +403,9 @@ class PushNotificationService {
   // Mandatory top-level background handler
   @pragma('vm:entry-point')
   static Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+    try {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    } catch (_) {}
     print('Handling background message: ${message.messageId}');
   }
 }

@@ -70,13 +70,15 @@ class AuthService {
           await _auth.signInWithProvider(appleProvider);
 
       if (userCredential.user != null) {
-        await _createUserDocument(userCredential.user!);
-        await PushNotificationService.updateUserToken(userCredential.user!.uid);
+        final u = userCredential.user!;
+        final bestEmail = _extractBestEmail(u);
+        await _createUserDocument(u);
+        await PushNotificationService.updateUserToken(u.uid);
         await _saveUserData({
-          'uid': userCredential.user!.uid,
-          'displayName': userCredential.user!.displayName ?? 'Apple User',
-          'email': userCredential.user!.email ?? '',
-          'photoURL': userCredential.user!.photoURL ?? '',
+          'uid': u.uid,
+          'displayName': u.displayName ?? 'Apple User',
+          'email': bestEmail,
+          'photoURL': u.photoURL ?? '',
         });
       }
 
@@ -148,13 +150,15 @@ class AuthService {
       
       // Create user document in Firestore if new user
       if (userCredential.user != null) {
-        await _createUserDocument(userCredential.user!);
-        await PushNotificationService.updateUserToken(userCredential.user!.uid);
+        final u = userCredential.user!;
+        final bestEmail = _extractBestEmail(u);
+        await _createUserDocument(u);
+        await PushNotificationService.updateUserToken(u.uid);
         await _saveUserData({
-          'uid': userCredential.user!.uid,
-          'displayName': userCredential.user!.displayName ?? 'Google User',
-          'email': userCredential.user!.email ?? '',
-          'photoURL': userCredential.user!.photoURL ?? '',
+          'uid': u.uid,
+          'displayName': u.displayName ?? 'Google User',
+          'email': bestEmail,
+          'photoURL': u.photoURL ?? '',
         });
       }
 
@@ -179,33 +183,43 @@ class AuthService {
     }
   }
 
+  String _extractBestEmail(User user) {
+    final direct = (user.email ?? '').trim();
+    if (direct.contains('@')) return direct;
+    for (final p in user.providerData) {
+      final pe = (p.email ?? '').trim();
+      if (pe.contains('@')) return pe;
+    }
+    return '';
+  }
+
   /// Create user document in Firestore
   Future<void> _createUserDocument(User user) async {
     try {
       final userDoc = _firestore.collection('users').doc(user.uid);
       final docSnapshot = await userDoc.get();
-      
+      final bestEmail = _extractBestEmail(user);
+
       final rawName = user.displayName?.isNotEmpty == true
           ? user.displayName!
-          : ((user.email != null && user.email!.contains('@'))
-              ? user.email!.split('@').first
-              : 'User');
+          : (bestEmail.contains('@') ? bestEmail.split('@').first : 'User');
 
       if (!docSnapshot.exists) {
         // Parse display name into first and last name
         final nameParts = rawName.split(' ');
         final firstName = nameParts.isNotEmpty ? nameParts.first : rawName;
         final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
-        
+
         // Create new user document with all fields
         await userDoc.set({
           'uid': user.uid,
           'displayName': rawName,
           'firstName': firstName,
           'lastName': lastName,
-          'email': user.email ?? '',
+          'email': bestEmail,
           'photoURL': user.photoURL ?? '',
           'phoneNumber': user.phoneNumber ?? '',
+          'phone': user.phoneNumber ?? '',
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
           'isGuest': false,
@@ -216,15 +230,17 @@ class AuthService {
         });
         print('User document created in Firestore');
       } else {
-        // Update existing user document
+        // Update existing user document without overwriting existing email with empty string
+        final existingData = docSnapshot.data() ?? const {};
+        final existingEmail = '${existingData['email'] ?? ''}'.trim();
         final updateData = <String, dynamic>{
           'updatedAt': FieldValue.serverTimestamp(),
         };
         if (user.displayName != null && user.displayName!.isNotEmpty) {
           updateData['displayName'] = user.displayName;
         }
-        if (user.email != null && user.email!.isNotEmpty) {
-          updateData['email'] = user.email;
+        if (bestEmail.isNotEmpty && (existingEmail.isEmpty || bestEmail != existingEmail)) {
+          updateData['email'] = bestEmail;
         }
         if (user.photoURL != null && user.photoURL!.isNotEmpty) {
           updateData['photoURL'] = user.photoURL;
@@ -257,8 +273,12 @@ class AuthService {
     }
   }
 
-  /// Sign out
+  /// Sign out (detaches FCM token before clearing Firebase session)
   Future<void> signOut() async {
+    final prevUid = _auth.currentUser?.uid;
+    try {
+      await PushNotificationService.clearUserToken(prevUid);
+    } catch (_) {}
     try {
       await _googleSignIn.signOut();
     } catch (_) {}
