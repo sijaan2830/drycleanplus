@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
 import '../models/booking_models.dart' as models;
 import '../services/firestore_service.dart';
 
 class BookingProvider extends ChangeNotifier {
+  static const String _pushServiceBaseUrl = 'https://dc-push-service.onrender.com';
+  static const String _pushServiceApiKey = 'dc_push_2026_drycleanplus';
+
   final FirestoreService _firestoreService = FirestoreService();
+  bool _warmedUpPushService = false;
   
   models.BookingData _bookingData = models.BookingData();
   List<models.Order> _orders = [];
@@ -185,12 +191,24 @@ class BookingProvider extends ChangeNotifier {
 
   /// Initialize real-time listeners for user data
   void initializeListeners() {
+    if (!_warmedUpPushService) {
+      _warmedUpPushService = true;
+      unawaited(_warmUpPushService());
+    }
     _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((user) {
       if (user?.uid != _listeningUserId) {
         _bindUserStreams();
       }
     });
     _bindUserStreams();
+  }
+
+  Future<void> _warmUpPushService() async {
+    try {
+      await http
+          .get(Uri.parse('$_pushServiceBaseUrl/health'))
+          .timeout(const Duration(seconds: 12));
+    } catch (_) {}
   }
 
   void _bindUserStreams() {
@@ -819,6 +837,15 @@ class BookingProvider extends ChangeNotifier {
         // Return order with Firestore ID (and remember it for the confirmation page)
         _lastPlacedOrder = order.copyWith(id: firestoreOrderId);
         notifyListeners();
+
+        // Dispatch confirmation email + in-app notification non-blockingly in background
+        unawaited(_dispatchOrderCreatedAlerts(
+          firestoreOrderId: firestoreOrderId,
+          createdOrder: _lastPlacedOrder!,
+          resolvedEmail: resolvedEmail,
+          userId: _firestoreService.userId,
+        ));
+
         return _lastPlacedOrder!;
       } else {
         throw Exception('Failed to create order in Firestore');
@@ -826,6 +853,65 @@ class BookingProvider extends ChangeNotifier {
     } finally {
       _creatingOrder = false;
       setLoading(false);
+    }
+  }
+
+  Future<void> _dispatchOrderCreatedAlerts({
+    required String firestoreOrderId,
+    required models.Order createdOrder,
+    required String resolvedEmail,
+    required String? userId,
+  }) async {
+    final uid = (userId ?? '').trim();
+    final hasValidUid = uid.isNotEmpty && uid != 'website_guest' && uid != 'dummy';
+
+    if (hasValidUid) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(uid)
+            .collection('notifications')
+            .add({
+          'title': 'Order received',
+          'body': 'Booking #${createdOrder.orderId} received. We will confirm your collection shortly.',
+          'type': 'order_received',
+          'orderId': createdOrder.orderId,
+          'orderDocId': firestoreOrderId,
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        debugPrint('Non-fatal order inbox notification error: $e');
+      }
+    }
+
+    final cleanEmail = resolvedEmail.trim();
+    if (!cleanEmail.contains('@') && !hasValidUid) return;
+
+    try {
+      final orderPayload = <String, dynamic>{
+        ...createdOrder.toJson(),
+        'id': firestoreOrderId,
+        if (hasValidUid) 'userId': uid,
+        if (cleanEmail.contains('@')) 'email': cleanEmail,
+      };
+      final res = await http
+          .post(
+            Uri.parse('$_pushServiceBaseUrl/api/send-email'),
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': _pushServiceApiKey,
+            },
+            body: jsonEncode({
+              'type': 'order_confirmed',
+              if (cleanEmail.contains('@')) 'recipientEmail': cleanEmail,
+              'order': orderPayload,
+            }),
+          )
+          .timeout(const Duration(seconds: 60));
+      debugPrint('Order confirmation email status: ${res.statusCode}');
+    } catch (e) {
+      debugPrint('Non-fatal order confirmation email error: $e');
     }
   }
 
