@@ -184,16 +184,21 @@ class _MoreScreenState extends State<MoreScreen> {
                                 const SizedBox(height: 8),
                                 _buildGroupCard([
                                   Consumer<LoyaltyProvider>(
-                                    builder: (_, lp, __) => _buildItemRow(
-                                      icon: Icons.card_giftcard_rounded,
-                                      title: 'Loyalty Card',
-                                      subtitle: lp.availableCredit > 0
-                                          ? '£${lp.availableCredit.toStringAsFixed(2)} free credit ready · ${lp.currentCount}/5 orders'
-                                          : '${lp.currentCount} of 5 paid orders · £${lp.nextRewardBuilding.toStringAsFixed(2)} building',
-                                      colorA: const Color(0xFF1553D6),
-                                      colorB: const Color(0xFF0E4733),
-                                      onTap: () => _push(const LoyaltyScreen(), routeName: '/loyalty'),
-                                    ),
+                                    builder: (context, lp, child) {
+                                      final liveReward = lp.inProgressCount > 0
+                                          ? lp.projectedRewardBuilding
+                                          : lp.nextRewardBuilding;
+                                      return _buildItemRow(
+                                        icon: Icons.card_giftcard_rounded,
+                                        title: 'Loyalty Card',
+                                        subtitle: lp.availableCredit > 0
+                                            ? '£${lp.availableCredit.toStringAsFixed(2)} free credit ready · ${lp.filledStepCount}/5 orders'
+                                            : '${lp.filledStepCount} of 5 orders · £${liveReward.toStringAsFixed(2)} ${lp.inProgressCount > 0 ? "est." : "building"}',
+                                        colorA: const Color(0xFF1553D6),
+                                        colorB: const Color(0xFF059669),
+                                        onTap: () => _push(const LoyaltyScreen(), routeName: '/loyalty'),
+                                      );
+                                    },
                                   ),
                                 ]),
                                 const SizedBox(height: 18),

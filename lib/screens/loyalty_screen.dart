@@ -230,8 +230,10 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         return 'How it works';
       default:
         final hi = firstName.isEmpty ? 'Hi there' : 'Hi $firstName';
-        final n = lp.ordersRemaining;
-        if (lp.availableCredit > 0 && lp.currentCount == 0) return '$hi, your free credit is ready';
+        final filled = lp.filledStepCount;
+        final n = lp.stepsRemaining;
+        if (lp.availableCredit > 0 && filled == 0) return '$hi, your free credit is ready';
+        if (n == 0 && lp.inProgressCount > 0) return '$hi, final step in progress!';
         return '$hi, $n order${n == 1 ? '' : 's'} to go';
     }
   }
@@ -297,73 +299,192 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     );
   }
 
-  /// Crisp white/sky loyalty progress card with 5 stamps + FREE gift.
+  /// Signature Digital Loyalty Pass with connected 5-stamp track + FREE gift seal.
   Widget _buildProgressCard(LoyaltyProvider lp) {
     final count = lp.currentCount.clamp(0, 5);
     final orders = lp.currentRoundOrders;
-    final inProgress = lp.inProgressOrders;
+    final liveStamps = lp.stampLiveOrders;
+    final filledSteps = lp.filledStepCount;
+    final inProgCount = lp.inProgressCount;
+    final displayReward = inProgCount > 0 ? lp.projectedRewardBuilding : lp.nextRewardBuilding;
 
     return _BrandCard(
-      gradientColors: const [Color(0xFFFFFFFF), Color(0xFFEAF3FF)],
+      gradientColors: const [Color(0xFFFFFFFF), Color(0xFFF2F7FF), Color(0xFFE6F0FF)],
       bubbleColor: _C.blue,
-      bubbleOpacity: 0.08,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      bubbleOpacity: 0.07,
+      borderColor: Colors.white.withValues(alpha: 0.92),
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text('$count of 5 orders', style: _ts(20, FontWeight.w800, _C.navy))),
-              if (inProgress.isNotEmpty) ...[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'DIGITAL STAMP CARD',
+                      style: _ts(10.5, FontWeight.w800, _C.blue, letterSpacing: 0.9),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$filledSteps of 5 orders',
+                      style: _ts(22, FontWeight.w900, _C.navy, letterSpacing: -0.4, height: 1.15),
+                    ),
+                  ],
+                ),
+              ),
+              if (inProgCount > 0) ...[
                 Container(
-                  margin: const EdgeInsets.only(right: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  margin: const EdgeInsets.only(right: 6, top: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: _C.blue,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2563EB), _C.blue],
+                    ),
                     borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _C.blue.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
-                  child: Text(
-                    '${inProgress.length} in progress',
-                    style: _ts(11, FontWeight.w800, Colors.white),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF4ADE80),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '$inProgCount active',
+                        style: _ts(11, FontWeight.w800, Colors.white),
+                      ),
+                    ],
                   ),
                 ),
               ],
               Container(
+                margin: const EdgeInsets.only(top: 2),
                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                 decoration: BoxDecoration(
                   color: _C.skySoft,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: Text('Round ${lp.activeRound}', style: _ts(12, FontWeight.w800, _C.blue)),
+                child: Text('Round ${lp.activeRound}', style: _ts(11.5, FontWeight.w800, _C.blue)),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           LayoutBuilder(
             builder: (context, c) {
               final slot = c.maxWidth / 6;
               final d = math.min(46.0, slot - 8);
-              final nextIdx = orders.length + inProgress.length;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              final nextIdx = filledSteps;
+              return Stack(
+                alignment: Alignment.topCenter,
                 children: [
-                  for (int i = 0; i < 5; i++)
-                    Expanded(
-                      child: _StampItem(
-                        step: i + 1,
-                        diameter: d,
-                        entry: i < orders.length ? orders[i] : null,
-                        liveOrder: (i >= orders.length && (i - orders.length) < inProgress.length)
-                            ? inProgress[i - orders.length]
-                            : null,
-                        isNext: i == nextIdx,
-                      ),
+                  // Connected horizontal track running through stamp centers
+                  Positioned(
+                    top: (d - 4) / 2,
+                    left: slot * 0.5,
+                    right: slot * 0.5,
+                    child: Row(
+                      children: [
+                        for (int s = 0; s < 5; s++)
+                          Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 320),
+                              curve: Curves.easeOutCubic,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: s < count
+                                    ? const Color(0xFF10B981)
+                                    : (s < filledSteps
+                                        ? const Color(0xFF2563EB)
+                                        : const Color(0xFFDCE6F5)),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                  Expanded(child: _GiftStamp(diameter: d)),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (int i = 0; i < 5; i++)
+                        Expanded(
+                          child: _StampItem(
+                            step: i + 1,
+                            diameter: d,
+                            entry: i < orders.length ? orders[i] : null,
+                            liveOrder: (i >= orders.length && (i - orders.length) < liveStamps.length)
+                                ? liveStamps[i - orders.length]
+                                : null,
+                            isNext: i == nextIdx,
+                          ),
+                        ),
+                      Expanded(child: _GiftStamp(diameter: d, readySoon: filledSteps >= 5)),
+                    ],
+                  ),
                 ],
               );
             },
+          ),
+          const SizedBox(height: 16),
+          const _DashedLine(color: Color(0xFFCBD8EE)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(
+                inProgCount > 0 ? Icons.bolt_rounded : Icons.verified_rounded,
+                size: 16,
+                color: inProgCount > 0 ? _C.blue : const Color(0xFF059669),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  inProgCount > 0
+                      ? '$count completed · $inProgCount order${inProgCount == 1 ? '' : 's'} filling live'
+                      : (count == 0
+                          ? 'Every order fills 1 step automatically'
+                          : '${_money(lp.currentTotalPaid)} paid across $count order${count == 1 ? '' : 's'}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _ts(12, FontWeight.w600, _C.muted),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: displayReward > 0 ? const Color(0xFFECFDF5) : _C.skySoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  displayReward > 0
+                      ? '${_money(displayReward)} ${inProgCount > 0 ? "est." : "built"}'
+                      : 'Avg order FREE',
+                  style: _ts(
+                    11.5,
+                    FontWeight.w800,
+                    displayReward > 0 ? const Color(0xFF047857) : _C.blue,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -373,37 +494,63 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
   Widget _buildNextRewardCard(LoyaltyProvider lp) {
     final count = lp.currentCount.clamp(0, 5);
     final liveSlots = math.min(lp.inProgressCount, 5 - count);
+    final hasLive = lp.inProgressCount > 0;
+    final displayReward = hasLive ? lp.projectedRewardBuilding : lp.nextRewardBuilding;
     return _Panel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text('Next reward so far', style: _ts(14, FontWeight.w700, _C.muted))),
-              Text(_money(lp.nextRewardBuilding), style: _ts(28, FontWeight.w900, _C.blue)),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Next reward so far',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _ts(14, FontWeight.w700, _C.muted),
+                      ),
+                    ),
+                    if (hasLive) ...[
+                      const SizedBox(width: 7),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: _C.skySoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text('Live est.', style: _ts(10.5, FontWeight.w800, _C.blue)),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Text(_money(displayReward), style: _ts(28, FontWeight.w900, _C.blue)),
             ],
           ),
           const SizedBox(height: 10),
           _SegmentBar(
             filled: count,
             inProgress: liveSlots,
-            fillColor: _C.blue,
-            inProgressColor: const Color(0xFF93C5FD),
+            fillColor: const Color(0xFF10B981),
+            inProgressColor: _C.blue,
             emptyColor: const Color(0xFFE2E8F0),
           ),
           const SizedBox(height: 10),
-          if (lp.inProgressCount > 0) ...[
+          if (hasLive) ...[
             Text(
-              '${lp.inProgressCount} active order${lp.inProgressCount == 1 ? '' : 's'} in progress (#${lp.inProgressOrders.first.orderId}). Your stamp & credit lock in automatically once delivered and paid.',
+              'Step ${lp.filledStepCount} of 5 filled with Order #${lp.inProgressOrders.first.orderId}. Credit locks in automatically once delivered and paid.',
               style: _ts(12.5, FontWeight.w600, _C.blue, height: 1.4),
             ),
             if (count > 0) const SizedBox(height: 4),
           ],
-          if (count > 0 || lp.inProgressCount == 0)
+          if (count > 0 || !hasLive)
             Text(
               count == 0
-                  ? 'Complete and pay your first order to start building credit.'
-                  : '${_money(lp.currentTotalPaid)} spent. Every £1 you pay adds 20p. Your average order is ${_money(lp.averageOrderSoFar)}.',
+                  ? 'Place your first order to fill Step 1 instantly — every £1 adds 20p toward your free order.'
+                  : '${_money(lp.currentTotalPaid)} confirmed paid. Every £1 adds 20p (avg order ${_money(lp.averageOrderSoFar)}).',
               style: _ts(12.5, FontWeight.w500, _C.muted, height: 1.4),
             ),
         ],
@@ -534,7 +681,6 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     final hasCredit = lp.availableCredit > 0;
     final latest = lp.rewardHistory.isNotEmpty ? lp.rewardHistory.first : null;
     final count = lp.currentCount.clamp(0, 5);
-    final remaining = lp.ordersRemaining;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -614,26 +760,29 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                         Text('Round ${lp.activeRound} reward', style: _ts(16, FontWeight.w800, _C.navy)),
                         const SizedBox(height: 2),
                         Text(
-                          '$count of 5 orders · $remaining to go',
+                          '${lp.filledStepCount} of 5 orders · ${lp.stepsRemaining} to go',
                           style: _ts(12.5, FontWeight.w600, _C.muted),
                         ),
                       ],
                     ),
                   ),
-                  Text(_money(lp.nextRewardBuilding), style: _ts(26, FontWeight.w900, _C.blue)),
+                  Text(
+                    _money(lp.inProgressCount > 0 ? lp.projectedRewardBuilding : lp.nextRewardBuilding),
+                    style: _ts(26, FontWeight.w900, _C.blue),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
               _SegmentBar(
                 filled: count,
                 inProgress: math.min(lp.inProgressCount, 5 - count),
-                fillColor: _C.blue,
-                inProgressColor: const Color(0xFF93C5FD),
+                fillColor: const Color(0xFF10B981),
+                inProgressColor: _C.blue,
                 emptyColor: const Color(0xFFDCE7F7),
               ),
               const SizedBox(height: 10),
               Text(
-                'Unlocks when order 5 is completed and paid. The amount grows with each order.',
+                'Unlocks when order 5 is completed and paid. Every placed order fills its step immediately.',
                 style: _ts(12, FontWeight.w500, _C.muted, height: 1.4),
               ),
             ],
@@ -1247,7 +1396,7 @@ class _SegmentBar extends StatelessWidget {
   }
 }
 
-/// One stamp: done (check + amount), live in progress, next (dashed), or upcoming.
+/// One stamp: done (emerald check + paid amount), live active (filled royal blue + amount), next (dashed), or upcoming.
 class _StampItem extends StatelessWidget {
   final int step;
   final double diameter;
@@ -1266,6 +1415,7 @@ class _StampItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final done = entry != null;
     final active = !done && liveOrder != null;
+    final filled = done || active;
     final d = diameter;
 
     Widget circle;
@@ -1274,36 +1424,53 @@ class _StampItem extends StatelessWidget {
         width: d,
         height: d,
         decoration: BoxDecoration(
-          color: _C.skySoft,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF10B981), Color(0xFF059669)],
+          ),
           shape: BoxShape.circle,
-          border: Border.all(color: _C.blue, width: 2.2),
+          border: Border.all(color: Colors.white, width: 2.4),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF059669).withValues(alpha: 0.30),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         alignment: Alignment.center,
-        child: Container(
-          width: d * 0.48,
-          height: d * 0.48,
-          decoration: const BoxDecoration(color: _C.lime, shape: BoxShape.circle),
-          child: Icon(Icons.check_rounded, size: d * 0.32, color: Colors.white),
-        ),
+        child: Icon(Icons.check_rounded, size: d * 0.46, color: Colors.white),
       );
     } else if (active) {
       circle = Container(
         width: d,
         height: d,
         decoration: BoxDecoration(
-          color: _C.skySoft,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF3B82F6), _C.blue],
+          ),
           shape: BoxShape.circle,
-          border: Border.all(color: _C.blue, width: 2.2),
+          border: Border.all(color: Colors.white, width: 2.4),
+          boxShadow: [
+            BoxShadow(
+              color: _C.blue.withValues(alpha: 0.34),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         alignment: Alignment.center,
-        child: Icon(Icons.schedule_rounded, size: d * 0.44, color: _C.blue),
+        child: Icon(Icons.check_rounded, size: d * 0.46, color: Colors.white),
       );
     } else {
       circle = CustomPaint(
         painter: _DashedCirclePainter(
-          color: isNext ? _C.blue : _C.blue.withValues(alpha: 0.35),
-          fill: isNext ? _C.skySoft : const Color(0xFFF8FAFC),
-          width: isNext ? 2.2 : 1.7,
+          color: isNext ? _C.blue : const Color(0xFFCBD5E1),
+          fill: isNext ? _C.skySoft : Colors.white,
+          width: isNext ? 2.2 : 1.6,
         ),
         child: SizedBox(
           width: d,
@@ -1311,7 +1478,7 @@ class _StampItem extends StatelessWidget {
           child: Center(
             child: Text(
               '$step',
-              style: _ts(d * 0.36, FontWeight.w800, isNext ? _C.blue : _C.muted.withValues(alpha: 0.65)),
+              style: _ts(d * 0.35, FontWeight.w800, isNext ? _C.blue : _C.muted.withValues(alpha: 0.60)),
             ),
           ),
         ),
@@ -1322,46 +1489,67 @@ class _StampItem extends StatelessWidget {
     if (done) {
       caption = _money(entry!.paidAmount);
     } else if (active) {
-      caption = (liveOrder!.isEstimate && liveOrder!.amount <= 0)
+      caption = (liveOrder!.amount <= 0)
           ? 'Active'
           : _money(liveOrder!.amount);
     } else if (isNext) {
       caption = 'Next';
     } else {
-      caption = '';
+      caption = 'Step $step';
     }
+
+    final badgeWidget = SizedBox(
+      width: d,
+      height: d,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          circle,
+          if (filled)
+            Positioned(
+              left: -2,
+              top: -2,
+              child: Container(
+                width: 17,
+                height: 17,
+                decoration: BoxDecoration(
+                  color: done ? _C.navy : const Color(0xFF10B981),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                alignment: Alignment.center,
+                child: Text('$step', style: _ts(9, FontWeight.w900, Colors.white, height: 1)),
+              ),
+            ),
+        ],
+      ),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: d,
-          height: d,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              circle,
-              if (done || active)
-                Positioned(
-                  left: -3,
-                  top: -3,
-                  child: Container(
-                    width: 17,
-                    height: 17,
-                    decoration: const BoxDecoration(color: _C.blue, shape: BoxShape.circle),
-                    alignment: Alignment.center,
-                    child: Text('$step', style: _ts(9.5, FontWeight.w800, Colors.white, height: 1)),
-                  ),
-                ),
-            ],
-          ),
+        TweenAnimationBuilder<double>(
+          key: ValueKey('stamp-$step-$done-$active'),
+          tween: Tween(begin: filled ? 0.84 : 1.0, end: 1.0),
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutBack,
+          builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+          child: badgeWidget,
         ),
         const SizedBox(height: 7),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
             caption,
-            style: _ts(10.5, (done || active) ? FontWeight.w800 : FontWeight.w700, active ? _C.blue : _C.navy),
+            style: _ts(
+              10.5,
+              filled ? FontWeight.w800 : FontWeight.w700,
+              done
+                  ? const Color(0xFF047857)
+                  : (active
+                      ? _C.blue
+                      : (isNext ? _C.navy : _C.muted.withValues(alpha: 0.55))),
+            ),
           ),
         ),
       ],
@@ -1369,10 +1557,11 @@ class _StampItem extends StatelessWidget {
   }
 }
 
-/// The lime FREE gift at the end of the stamp row.
+/// The FREE gift seal at the end of the stamp row.
 class _GiftStamp extends StatelessWidget {
   final double diameter;
-  const _GiftStamp({required this.diameter});
+  final bool readySoon;
+  const _GiftStamp({required this.diameter, this.readySoon = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1390,27 +1579,44 @@ class _GiftStamp extends StatelessWidget {
                 width: d,
                 height: d,
                 decoration: BoxDecoration(
-                  color: _C.lime,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: readySoon
+                        ? const [Color(0xFF84CC16), Color(0xFF059669)]
+                        : const [Color(0xFF10B981), Color(0xFF047857)],
+                  ),
                   shape: BoxShape.circle,
-                  border: Border.all(color: _C.green, width: 2.2),
+                  border: Border.all(color: Colors.white, width: 2.4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF059669).withValues(alpha: 0.30),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: Icon(Icons.card_giftcard_rounded, size: d * 0.5, color: Colors.white),
+                child: Icon(Icons.card_giftcard_rounded, size: d * 0.48, color: Colors.white),
               ),
               Positioned(
-                left: -3,
-                top: -3,
+                right: -2,
+                top: -2,
                 child: Container(
                   width: 17,
                   height: 17,
-                  decoration: const BoxDecoration(color: _C.green, shape: BoxShape.circle),
-                  child: const Icon(Icons.star_border_rounded, size: 11, color: Colors.white),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Icon(Icons.auto_awesome_rounded, size: 10, color: Colors.white),
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 7),
-        Text('FREE', style: _ts(10.5, FontWeight.w900, _C.green)),
+        Text('FREE', style: _ts(10.5, FontWeight.w900, const Color(0xFF047857))),
       ],
     );
   }

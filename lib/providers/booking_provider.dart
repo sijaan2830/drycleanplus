@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import '../models/booking_models.dart' as models;
 import '../services/firestore_service.dart';
+import 'loyalty_provider.dart';
 
 class BookingProvider extends ChangeNotifier {
   static const String _pushServiceBaseUrl = 'https://dc-push-service.onrender.com';
@@ -774,6 +775,15 @@ class BookingProvider extends ChangeNotifier {
       
       if (firestoreOrderId != null) {
         print('=== BookingProvider: Order created in Firestore with ID: $firestoreOrderId ===');
+
+        // Instant 0ms loyalty card step fill before any secondary async calls
+        LoyaltyProvider.notifyOrderPlaced(
+          orderDocId: firestoreOrderId,
+          orderId: orderId,
+          selfPaidAmount: totalAmount < 0 ? 0.0 : totalAmount,
+          isEstimate: !isPrepaidPack && orderData.selectedItems.isEmpty && totalAmount <= 0,
+          loyaltyCreditUsed: loyaltyCreditToUse,
+        );
         
         // Update time slot booking counts
         await _updateTimeSlotBookings();

@@ -60,6 +60,7 @@ void main() async {
     SharedPreferences.getInstance().then((prefs) {
       isLoggedIn = prefs.getBool('is_logged_in') ?? false;
       isGuest = prefs.getBool('is_guest') ?? false;
+      LoyaltyProvider.warmCache(prefs);
     }).catchError((e) {
       debugPrint('Prefs initialization error: $e');
     }),
@@ -101,6 +102,7 @@ class DrycleanPlusApp extends StatelessWidget {
             create: (_) =>
                 ServiceProvider()..initializeServicesListener()),
         ChangeNotifierProvider(
+            lazy: false,
             create: (_) => LoyaltyProvider()..initialize()),
       ],
       child: MaterialApp(
