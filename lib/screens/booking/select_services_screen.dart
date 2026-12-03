@@ -28,6 +28,7 @@ class _SelectServicesScreenState extends State<SelectServicesScreen> {
   Future<void> _request(BookingProvider bp, String service) async {
     final text = await Navigator.of(context).push<String>(MaterialPageRoute(
       fullscreenDialog: true,
+      settings: const RouteSettings(name: '/service_request'),
       builder: (_) => _RequestScreen(service: service, initial: bp.bookingData.serviceRequests[service] ?? ''),
     ));
     if (text != null) bp.setServiceRequest(service, text);
@@ -193,27 +194,59 @@ class _RequestScreen extends StatefulWidget {
 
 class _RequestScreenState extends State<_RequestScreen> {
   late final _c = TextEditingController(text: widget.initial)..addListener(() => setState(() {}));
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSave = _c.text.trim().isNotEmpty;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: true,
+      appBar: AppBar(
         backgroundColor: Colors.white,
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          automaticallyImplyLeading: false,
-          titleSpacing: 20,
-          title: Row(children: [const UiIcon('request', size: 30), const SizedBox(width: 10), Text('Add special request', style: BK.h(20))]),
-          actions: [IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, size: 28, color: BK.ink))],
-        ),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          Text(widget.service, style: BK.t(13, c: BK.mut, w: FontWeight.w700)),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _c,
-            autofocus: true,
-            minLines: 4,
-            maxLines: 8,
-            maxLength: 300,
-            textCapitalization: TextCapitalization.sentences,
+        surfaceTintColor: Colors.transparent,
+        automaticallyImplyLeading: false,
+        titleSpacing: 20,
+        title: Row(children: [
+          const UiIcon('request', size: 30),
+          const SizedBox(width: 10),
+          Text('Add special request', style: BK.h(20)),
+        ]),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close_rounded, size: 28, color: BK.ink),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              children: [
+                Text(widget.service, style: BK.t(13, c: BK.mut, w: FontWeight.w700)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _c,
+                  autofocus: true,
+                  minLines: 4,
+                  maxLines: 8,
+                  maxLength: 300,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.done,
+                  scrollPadding: const EdgeInsets.only(bottom: 140),
+                  onSubmitted: (_) {
+                    if (canSave) Navigator.pop(context, _c.text.trim());
+                  },
             decoration: InputDecoration(
               hintText: 'Please add any special cleaning instructions — e.g. “No starch on shirts”, “Stain on the left sleeve”.',
               hintStyle: BK.t(14.5, c: BK.mut, w: FontWeight.w500),
@@ -223,11 +256,30 @@ class _RequestScreenState extends State<_RequestScreen> {
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: BK.line)),
               focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: BK.blue, width: 1.6)),
             ),
-            style: BK.t(15, w: FontWeight.w600),
+                  style: BK.t(15, w: FontWeight.w600),
+                ),
+                if (widget.initial.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.pop(context, ''),
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: const Text('Remove request'),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                YellowPill(
+                  label: 'Continue',
+                  enabled: canSave,
+                  onTap: canSave ? () => Navigator.pop(context, _c.text.trim()) : null,
+                ),
+              ],
+            ),
           ),
-          if (widget.initial.isNotEmpty)
-            TextButton.icon(onPressed: () => Navigator.pop(context, ''), icon: const Icon(Icons.delete_outline_rounded), label: const Text('Remove request')),
-        ]),
-        bottomNavigationBar: BottomCta(label: 'Add', onBlue: false, onTap: _c.text.trim().isEmpty ? null : () => Navigator.pop(context, _c.text.trim())),
-      );
+        ),
+      ),
+    );
+  }
 }

@@ -122,6 +122,9 @@ class BottomCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) {
+      return const SizedBox.shrink();
+    }
     final enabled = onTap != null && !busy;
     final button = YellowPill(label: label, enabled: enabled, busy: busy, onTap: onTap);
     return Container(

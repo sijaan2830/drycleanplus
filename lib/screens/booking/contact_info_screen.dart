@@ -168,6 +168,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
   Widget build(BuildContext context) {
     final valid = _isFormValid;
     final initials = _initials;
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     return Scaffold(
       body: Container(
@@ -247,7 +248,8 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
                   // Scrollable Body
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: EdgeInsets.fromLTRB(16, 6, 16, keyboardOpen ? 24 : 120),
                       children: [
                         Center(
                           child: ConstrainedBox(
@@ -747,6 +749,10 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
                                     ],
                                   ),
                                 ),
+                                if (keyboardOpen) ...[
+                                  const SizedBox(height: 18),
+                                  _buildContinueCta(valid),
+                                ],
                               ],
                             ),
                           ),
@@ -758,85 +764,90 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
               ),
             ),
 
-            // Fixed Bottom Dock CTA
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  14,
-                  16,
-                  14 + MediaQuery.of(context).padding.bottom,
-                ),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      const Color(0xFF0A2468).withValues(alpha: 0.85),
-                    ],
+            // Fixed Bottom Dock CTA (hidden when keyboard is open so it is never hardcoded sticky over inputs)
+            if (!keyboardOpen)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    14,
+                    16,
+                    14 + MediaQuery.of(context).padding.bottom,
                   ),
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 448),
-                    child: GestureDetector(
-                      onTap: valid ? _saveAndContinue : null,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        height: 58,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          gradient: valid
-                              ? const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Color(0xFFFFD25E), Color(0xFFFFB400)],
-                                )
-                              : null,
-                          color: valid ? null : Colors.white.withValues(alpha: 0.2),
-                          boxShadow: valid
-                              ? const [
-                                  BoxShadow(
-                                    color: Color(0x8CFFB400),
-                                    blurRadius: 20,
-                                    offset: Offset(0, 10),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'CONTINUE',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
-                                color: valid
-                                    ? const Color(0xFF0B1F5B)
-                                    : Colors.white.withValues(alpha: 0.75),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                              color: valid
-                                  ? const Color(0xFF0B1F5B)
-                                  : Colors.white.withValues(alpha: 0.75),
-                              size: 20,
-                            ),
-                          ],
-                        ),
-                      ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        const Color(0xFF0A2468).withValues(alpha: 0.85),
+                      ],
+                    ),
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 448),
+                      child: _buildContinueCta(valid),
                     ),
                   ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContinueCta(bool valid) {
+    return GestureDetector(
+      onTap: valid ? _saveAndContinue : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        height: 58,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: valid
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFFD25E), Color(0xFFFFB400)],
+                )
+              : null,
+          color: valid ? null : Colors.white.withValues(alpha: 0.2),
+          boxShadow: valid
+              ? const [
+                  BoxShadow(
+                    color: Color(0x8CFFB400),
+                    blurRadius: 20,
+                    offset: Offset(0, 10),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'CONTINUE',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+                color: valid
+                    ? const Color(0xFF0B1F5B)
+                    : Colors.white.withValues(alpha: 0.75),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              Icons.arrow_forward_rounded,
+              color: valid
+                  ? const Color(0xFF0B1F5B)
+                  : Colors.white.withValues(alpha: 0.75),
+              size: 20,
             ),
           ],
         ),
@@ -883,6 +894,7 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
               keyboardType: keyboardType,
               inputFormatters: inputFormatters,
               textCapitalization: textCapitalization,
+              scrollPadding: const EdgeInsets.only(bottom: 120),
               cursorColor: const Color(0xFF1553D6),
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 16,

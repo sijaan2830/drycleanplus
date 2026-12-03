@@ -126,6 +126,7 @@ class _BookingOverviewScreenState extends State<BookingOverviewScreen> {
       builder: (context, provider, _) {
         final d = provider.bookingData;
         final total = d.totalAmount;
+        final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
         final grouped = <String, List<ServiceItem>>{};
         for (final item in d.selectedItems.values) {
@@ -241,7 +242,8 @@ class _BookingOverviewScreenState extends State<BookingOverviewScreen> {
                       // Scrollable content stack
                       Expanded(
                         child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: EdgeInsets.fromLTRB(16, 0, 16, keyboardOpen ? 24 : 120),
                           children: [
                             Center(
                               child: ConstrainedBox(
@@ -268,6 +270,10 @@ class _BookingOverviewScreenState extends State<BookingOverviewScreen> {
                                     // 5. Contact information card (cd v inf)
                                     _buildContactCard(d),
                                     const SizedBox(height: 20),
+                                    if (keyboardOpen) ...[
+                                      _buildPayNowCta(d, total),
+                                      const SizedBox(height: 8),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -279,81 +285,86 @@ class _BookingOverviewScreenState extends State<BookingOverviewScreen> {
                   ),
                 ),
 
-                // Fixed Bottom Dock CTA
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      14,
-                      16,
-                      14 + MediaQuery.of(context).padding.bottom,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          const Color(0xFF0A2468).withValues(alpha: 0.85),
-                        ],
+                // Fixed Bottom Dock CTA (hidden when keyboard is open)
+                if (!keyboardOpen)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        14,
+                        16,
+                        14 + MediaQuery.of(context).padding.bottom,
                       ),
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 448),
-                        child: GestureDetector(
-                          onTap: d.selectedItems.isEmpty ? null : () => _payNow(d),
-                          child: Container(
-                            height: 58,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFFFFD25E), Color(0xFFFFB400)],
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x8CFFB400),
-                                  blurRadius: 20,
-                                  offset: Offset(0, 10),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.lock_rounded,
-                                  color: Color(0xFF0B1F5B),
-                                  size: 21,
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  'PAY NOW  £${total.toStringAsFixed(2)}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.8,
-                                    color: const Color(0xFF0B1F5B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            const Color(0xFF0A2468).withValues(alpha: 0.85),
+                          ],
+                        ),
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 448),
+                          child: _buildPayNowCta(d, total),
                         ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildPayNowCta(BookingData d, double total) {
+    return GestureDetector(
+      onTap: d.selectedItems.isEmpty ? null : () => _payNow(d),
+      child: Container(
+        height: 58,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFD25E), Color(0xFFFFB400)],
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x8CFFB400),
+              blurRadius: 20,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.lock_rounded,
+              color: Color(0xFF0B1F5B),
+              size: 21,
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'PAY NOW  £${total.toStringAsFixed(2)}',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+                color: const Color(0xFF0B1F5B),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

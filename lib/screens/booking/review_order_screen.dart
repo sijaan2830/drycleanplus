@@ -200,27 +200,30 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(ctx).viewInsets.bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [const UiIcon('promo', size: 30), const SizedBox(width: 10), Text('Promo code', style: BK.h(20))]),
-          const SizedBox(height: 14),
-          TextField(
-            controller: c,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(hintText: 'e.g. WELCOME10', filled: true, fillColor: BK.bg, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
-            style: BK.t(16, w: FontWeight.w800),
-            onSubmitted: (v) => Navigator.pop(ctx, v),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: () => Navigator.pop(ctx, c.text),
-              style: FilledButton.styleFrom(backgroundColor: BK.blue, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              child: Text('APPLY', style: BK.t(15, c: Colors.white, w: FontWeight.w800)),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [const UiIcon('promo', size: 30), const SizedBox(width: 10), Text('Promo code', style: BK.h(20))]),
+            const SizedBox(height: 14),
+            TextField(
+              controller: c,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              scrollPadding: const EdgeInsets.only(bottom: 120),
+              decoration: InputDecoration(hintText: 'e.g. WELCOME10', filled: true, fillColor: BK.bg, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+              style: BK.t(16, w: FontWeight.w800),
+              onSubmitted: (v) => Navigator.pop(ctx, v),
             ),
-          ),
-        ]),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(ctx, c.text),
+                style: FilledButton.styleFrom(backgroundColor: BK.blue, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                child: Text('APPLY', style: BK.t(15, c: Colors.white, w: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
     if (code == null || code.trim().isEmpty || !mounted) return;

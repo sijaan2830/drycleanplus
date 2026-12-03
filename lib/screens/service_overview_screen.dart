@@ -703,6 +703,50 @@ class _ServiceOverviewScreenState extends State<ServiceOverviewScreen> {
                               _buildServicePills(),
                               _buildHeroCard(),
                               _buildPricelistSection(),
+                              if (keyboardOpen && !widget.isGuest && _totalItems > 0) ...[
+                                const SizedBox(height: 14),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  child: GestureDetector(
+                                    onTap: _onContinue,
+                                    child: Container(
+                                      height: 54,
+                                      padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFD25E),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            widget.isEditMode ? 'SAVE CHANGES' : 'SCHEDULE A COLLECTION',
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.7,
+                                              color: const Color(0xFF0B1F5B),
+                                            ),
+                                          ),
+                                          Container(
+                                            width: 38,
+                                            height: 38,
+                                            decoration: const BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Color(0xFF0B1F5B),
+                                            ),
+                                            child: const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              size: 18,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               SizedBox(height: keyboardOpen ? 24 : (widget.isGuest ? 120 : 190)),
                             ],
                           ),

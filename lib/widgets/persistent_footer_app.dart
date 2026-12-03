@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../screens/home_screen.dart';
 import '../screens/prices_screen.dart';
 import '../screens/guest_price_screen.dart';
@@ -189,6 +190,7 @@ class PersistentFooterAppState extends State<PersistentFooterApp> {
       '/service_overview',
       '/service_items',
       '/select_services',
+      '/service_request',
       '/address_selection',
       '/add_address',
       '/time_slots',
@@ -298,17 +300,21 @@ class _HomeHtmlFooter extends StatelessWidget {
               width: double.infinity,
               height: baseHeight + safeBottom,
               decoration: BoxDecoration(
-                color: const Color(0xF20A2468), // rgba(10,36,104,.95)
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xF70C2A76), Color(0xFA071A4D)],
+                ),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 border: Border(
                   top: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.16),
+                    color: Colors.white.withValues(alpha: 0.22),
                     width: 1.0,
                   ),
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x5902104C), // rgba(2,16,76,.35)
+                    color: Color(0x66020E38),
                     blurRadius: 28,
                     offset: Offset(0, -8),
                   ),
@@ -327,7 +333,8 @@ class _HomeHtmlFooter extends StatelessWidget {
                           // Tab 0: Home
                           Expanded(
                             child: _HomeHtmlNavItem(
-                              icon: Icons.home_rounded,
+                              icon: Icons.home_outlined,
+                              activeIcon: Icons.home_rounded,
                               label: 'Home',
                               index: 0,
                               isSelected: currentIndex == 0,
@@ -337,7 +344,8 @@ class _HomeHtmlFooter extends StatelessWidget {
                           // Tab 1: Prices
                           Expanded(
                             child: _HomeHtmlNavItem(
-                              icon: Icons.sell_rounded,
+                              icon: Icons.sell_outlined,
+                              activeIcon: Icons.sell_rounded,
                               label: 'Prices',
                               index: 1,
                               isSelected: currentIndex == 1,
@@ -357,11 +365,11 @@ class _HomeHtmlFooter extends StatelessWidget {
                                     padding: const EdgeInsets.only(bottom: 7),
                                     child: Text(
                                       'Book now',
-                                      style: TextStyle(
-                                        fontSize: isTablet ? 12.0 : 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                        letterSpacing: 0.1,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: isTablet ? 11.5 : 11.0,
+                                        fontWeight: FontWeight.w800,
+                                        color: const Color(0xFFFFD86B),
+                                        letterSpacing: 0.15,
                                         decoration: TextDecoration.none,
                                       ),
                                     ),
@@ -373,7 +381,8 @@ class _HomeHtmlFooter extends StatelessWidget {
                           // Tab 2: Prepaid
                           Expanded(
                             child: _HomeHtmlNavItem(
-                              icon: Icons.account_balance_wallet_rounded,
+                              icon: Icons.account_balance_wallet_outlined,
+                              activeIcon: Icons.account_balance_wallet_rounded,
                               label: 'Prepaid',
                               index: 2,
                               isSelected: currentIndex == 2,
@@ -383,7 +392,8 @@ class _HomeHtmlFooter extends StatelessWidget {
                           // Tab 3: More
                           Expanded(
                             child: _HomeHtmlNavItem(
-                              icon: Icons.grid_view_rounded,
+                              icon: Icons.grid_view_outlined,
+                              activeIcon: Icons.grid_view_rounded,
                               label: 'More',
                               index: 3,
                               isSelected: currentIndex == 3,
@@ -402,7 +412,10 @@ class _HomeHtmlFooter extends StatelessWidget {
             Positioned(
               bottom: safeBottom + baseHeight - 34, // Exactly 22px sticking above top of bar
               child: GestureDetector(
-                onTap: onBookNowTap,
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  onBookNowTap();
+                },
                 child: Container(
                   width: 56,
                   height: 56,
@@ -410,18 +423,23 @@ class _HomeHtmlFooter extends StatelessWidget {
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [Color(0xFFFFE08A), Color(0xFFF5B82E)],
+                      colors: [Color(0xFFFFE594), Color(0xFFFFB81C)],
                     ),
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: const Color(0xFF0A2468),
-                      width: 5.0,
+                      width: 4.5,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF02104C).withValues(alpha: 0.28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 5),
+                        color: const Color(0xFFFFC132).withValues(alpha: 0.42),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                      BoxShadow(
+                        color: const Color(0xFF02104C).withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: const Offset(0, 6),
                       ),
                     ],
                   ),
@@ -429,7 +447,7 @@ class _HomeHtmlFooter extends StatelessWidget {
                     child: Icon(
                       Icons.add_rounded,
                       color: Color(0xFF0B1F5B),
-                      size: 28,
+                      size: 29,
                     ),
                   ),
                 ),
@@ -445,6 +463,7 @@ class _HomeHtmlFooter extends StatelessWidget {
 // ── Single Nav Item matching Home.html .t ─────────────────────────────────────
 class _HomeHtmlNavItem extends StatelessWidget {
   final IconData icon;
+  final IconData activeIcon;
   final String label;
   final int index;
   final bool isSelected;
@@ -452,6 +471,7 @@ class _HomeHtmlNavItem extends StatelessWidget {
 
   const _HomeHtmlNavItem({
     required this.icon,
+    required this.activeIcon,
     required this.label,
     required this.index,
     required this.isSelected,
@@ -462,7 +482,7 @@ class _HomeHtmlNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = isSelected
         ? Colors.white
-        : Colors.white.withValues(alpha: 0.62);
+        : Colors.white.withValues(alpha: 0.64);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -473,38 +493,61 @@ class _HomeHtmlNavItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            // ── Top Active Indicator Bar (.t::before in Home.html) ──
+            // ── Top Active Indicator Bar ──
             AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
+              duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutCubic,
-              width: isSelected ? 28 : 0,
+              width: isSelected ? 30 : 0,
               height: 3,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFFD25E),
-                borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFD86B),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(4)),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: const Color(0xFFFFD86B).withValues(alpha: 0.55),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
               ),
             ),
 
-            // ── Centered Icon & Label ──
+            // ── Centered Icon Pill & Label ──
             Padding(
-              padding: const EdgeInsets.only(bottom: 7),
+              padding: const EdgeInsets.only(bottom: 6),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    icon,
-                    color: color,
-                    size: 22,
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isSelected ? 12 : 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Icon(
+                      isSelected ? activeIcon : icon,
+                      color: color,
+                      size: 21,
+                    ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: GoogleFonts.plusJakartaSans(
                       color: color,
-                      fontSize: 11.5,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                      fontSize: 11.0,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                       letterSpacing: 0.1,
                       decoration: TextDecoration.none,
                     ),

@@ -918,6 +918,8 @@ class _TimeSlotsScreenState extends State<TimeSlotsScreen> {
 
         final canProceed = _canProceed();
 
+        final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+
         return Scaffold(
           body: Container(
             decoration: const BoxDecoration(
@@ -1065,7 +1067,8 @@ class _TimeSlotsScreenState extends State<TimeSlotsScreen> {
                       // Scrollable Cards List
                       Expanded(
                         child: ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: EdgeInsets.fromLTRB(16, 0, 16, keyboardOpen ? 24 : 120),
                           children: [
                             Center(
                               child: ConstrainedBox(
@@ -1095,6 +1098,14 @@ class _TimeSlotsScreenState extends State<TimeSlotsScreen> {
 
                                     // 3. Instructions for driver
                                     _buildInstructionsInput(),
+                                    if (keyboardOpen) ...[
+                                      const SizedBox(height: 18),
+                                      YellowPill(
+                                        label: widget.isEditMode ? 'Save changes' : 'Next',
+                                        enabled: canProceed,
+                                        onTap: () => _proceedToNext(bookingProvider),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -1106,22 +1117,23 @@ class _TimeSlotsScreenState extends State<TimeSlotsScreen> {
                   ),
                 ),
 
-                // Floating NEXT — the same yellow pill as Select a service (no bar behind it)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 14 + MediaQuery.of(context).padding.bottom,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 448),
-                      child: YellowPill(
-                        label: widget.isEditMode ? 'Save changes' : 'Next',
-                        enabled: canProceed,
-                        onTap: () => _proceedToNext(bookingProvider),
+                // Floating NEXT — only when keyboard is closed so it never stays sticky while typing
+                if (!keyboardOpen)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 14 + MediaQuery.of(context).padding.bottom,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 448),
+                        child: YellowPill(
+                          label: widget.isEditMode ? 'Save changes' : 'Next',
+                          enabled: canProceed,
+                          onTap: () => _proceedToNext(bookingProvider),
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1491,6 +1503,7 @@ class _TimeSlotsScreenState extends State<TimeSlotsScreen> {
           child: TextField(
             controller: _instructionsController,
             maxLines: 3,
+            scrollPadding: const EdgeInsets.only(bottom: 120),
             cursorColor: Colors.white,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 15,

@@ -89,6 +89,7 @@ class _PaymentOptionsScreenState extends State<PaymentOptionsScreen> {
   Widget build(BuildContext context) {
     final amount = '£${widget.amount.toStringAsFixed(2)}';
     final payNow = _choice == _PayChoice.payNow;
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
     return Scaffold(
       body: Container(
@@ -258,7 +259,8 @@ class _PaymentOptionsScreenState extends State<PaymentOptionsScreen> {
             ),
 
             // Fixed Bottom Dock CTA
-            Positioned(
+            if (!keyboardOpen)
+              Positioned(
               left: 0,
               right: 0,
               bottom: 0,

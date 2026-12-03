@@ -195,6 +195,7 @@ class _AddressSelectionScreenState extends State<AddressSelectionScreen> {
         }
 
         final canContinue = _selectedAddress != null;
+        final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
 
         return Scaffold(
           body: Container(
@@ -546,7 +547,8 @@ class _AddressSelectionScreenState extends State<AddressSelectionScreen> {
                 ),
 
                 // Fixed Bottom Dock CTA
-                Positioned(
+                if (!keyboardOpen)
+                  Positioned(
                   left: 0,
                   right: 0,
                   bottom: 0,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/persistent_footer_app.dart';
+import 'guest_helper.dart';
 
 /// Global navigator key for accessing the Navigator from outside the Navigator's context
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -24,6 +25,7 @@ Route<dynamic> noTransitionRoute(Widget page, {String? routeName}) {
 /// Routes where the footer should be hidden
 const Set<String> hiddenFooterRoutes = {
   '/onboarding',
+  '/service_request',
   '/time_slots',
   '/booking_overview',
   '/payment',
@@ -127,7 +129,7 @@ class FooterNavigatorObserver extends NavigatorObserver {
     } else {
       // Popped back to tab shell or root: restore active tab route
       final idx = mainTabNotifier.value;
-      final routes = ['/home', '/prices', '/prepaid', '/more'];
+      final routes = ['/home', GuestHelper.getPriceRoute(), '/prepaid', '/more'];
       final fallback = (idx >= 0 && idx < routes.length) ? routes[idx] : '/home';
       _routeNotifier.updateRoute(fallback);
     }
@@ -168,7 +170,7 @@ class FooterNavigatorObserver extends NavigatorObserver {
       _routeNotifier.updateRoute(name);
     } else {
       final idx = mainTabNotifier.value;
-      final routes = ['/home', '/prices', '/prepaid', '/more'];
+      final routes = ['/home', GuestHelper.getPriceRoute(), '/prepaid', '/more'];
       final fallback = (idx >= 0 && idx < routes.length) ? routes[idx] : '/home';
       _routeNotifier.updateRoute(fallback);
     }

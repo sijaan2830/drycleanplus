@@ -262,6 +262,7 @@ class _AddAddressScreenState extends State<AddAddressScreen>
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
       backgroundColor: const Color(0xFF1C61E4),
       body: Container(
@@ -354,7 +355,7 @@ class _AddAddressScreenState extends State<AddAddressScreen>
                   // Main content
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 130),
+                      padding: EdgeInsets.fromLTRB(16, 6, 16, keyboardOpen ? 24 : 130),
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       child: Form(
                         key: _formKey,
@@ -429,8 +430,8 @@ class _AddAddressScreenState extends State<AddAddressScreen>
               ),
             ),
 
-            // Fixed bottom dock if manual form is active
-            if (_showForm)
+            // Fixed bottom dock only when keyboard is closed
+            if (_showForm && !keyboardOpen)
               Positioned(
                 left: 0,
                 right: 0,
@@ -1193,6 +1194,7 @@ class _AddAddressScreenState extends State<AddAddressScreen>
                         child: TextField(
                           controller: _searchController,
                           textCapitalization: TextCapitalization.characters,
+                          scrollPadding: const EdgeInsets.only(bottom: 120),
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -1644,6 +1646,7 @@ class _AddAddressScreenState extends State<AddAddressScreen>
             controller: controller,
             focusNode: focusNode,
             textCapitalization: textCapitalization,
+            scrollPadding: const EdgeInsets.only(bottom: 120),
             style: GoogleFonts.plusJakartaSans(
               fontSize: 15.5,
               fontWeight: FontWeight.w700,
