@@ -74,11 +74,15 @@ class LoyaltyMiniCard extends StatelessWidget {
                   ),
                 );
               },
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 14),
-                child: hasCredit
-                    ? _creditUnlockedPass(lp, filledSteps)
-                    : _stampPassCard(lp, count, filledSteps),
+              child: MediaQuery.withClampedTextScaling(
+                minScaleFactor: 0.9,
+                maxScaleFactor: 1.12,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  child: hasCredit
+                      ? _creditUnlockedPass(lp, filledSteps)
+                      : _stampPassCard(lp, count, filledSteps),
+                ),
               ),
             );
           },
@@ -155,9 +159,13 @@ class LoyaltyMiniCard extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              'FREE CREDIT READY',
-                              style: _ts(10, FontWeight.w900, _gold, ls: 0.8),
+                            Flexible(
+                              child: Text(
+                                'FREE CREDIT READY',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _ts(10, FontWeight.w900, _gold, ls: 0.6),
+                              ),
                             ),
                             const SizedBox(width: 6),
                             Container(
@@ -178,9 +186,15 @@ class LoyaltyMiniCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
-                            Text(
-                              _money(lp.availableCredit),
-                              style: _ts(24, FontWeight.w900, Colors.white, height: 1.1, tabular: true),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _money(lp.availableCredit),
+                                  style: _ts(24, FontWeight.w900, Colors.white, height: 1.1, tabular: true),
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 8),
                             Flexible(
@@ -320,13 +334,17 @@ class LoyaltyMiniCard extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Text(
-                                  'LOYALTY CARD',
-                                  style: _ts(10, FontWeight.w900, _blue, ls: 0.7),
+                                Flexible(
+                                  child: Text(
+                                    'LOYALTY CARD',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: _ts(9.5, FontWeight.w900, _blue, ls: 0.5),
+                                  ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 5),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 1.5),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFF4CE),
                                     borderRadius: BorderRadius.circular(999),
@@ -334,7 +352,8 @@ class LoyaltyMiniCard extends StatelessWidget {
                                   ),
                                   child: Text(
                                     'Round ${lp.activeRound}',
-                                    style: _ts(9.5, FontWeight.w800, _goldText),
+                                    maxLines: 1,
+                                    style: _ts(9, FontWeight.w800, _goldText),
                                   ),
                                 ),
                               ],
@@ -344,7 +363,7 @@ class LoyaltyMiniCard extends StatelessWidget {
                               headline,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: _ts(13.5, FontWeight.w800, _navy, ls: -0.2),
+                              style: _ts(13, FontWeight.w800, _navy, ls: -0.2),
                             ),
                           ],
                         ),
@@ -412,7 +431,7 @@ class LoyaltyMiniCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 11),
-                  // Recessed 5-Coin + 24K Gold FREE Medallion Dock
+                  // Recessed 5-Coin + 24K Gold FREE Medallion Dock (responsive width)
                   Container(
                     padding: const EdgeInsets.fromLTRB(9, 8, 8, 8),
                     decoration: BoxDecoration(
@@ -420,32 +439,40 @@ class LoyaltyMiniCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: const Color(0xFFD8E5FA)),
                     ),
-                    child: Row(
-                      children: [
-                        for (int i = 0; i < 5; i++) ...[
-                          _stampCoin(
-                            step: i + 1,
-                            done: i < count,
-                            active: i >= count && i < filledSteps,
-                            next: i == filledSteps,
-                          ),
-                          Expanded(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOutCubic,
-                              height: 3.5,
-                              margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                color: i < count
-                                    ? _emeraldBright
-                                    : (i < filledSteps ? _blueBright : _trackEmpty),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        // Reserve ~64px for the FREE pill + ~40px minimum connector space
+                        final double coinSize =
+                            ((constraints.maxWidth - 104) / 5).clamp(21.0, 27.0);
+                        return Row(
+                          children: [
+                            for (int i = 0; i < 5; i++) ...[
+                              _stampCoin(
+                                step: i + 1,
+                                size: coinSize,
+                                done: i < count,
+                                active: i >= count && i < filledSteps,
+                                next: i == filledSteps,
                               ),
-                            ),
-                          ),
-                        ],
-                        _goldFreePill(readySoon: filledSteps >= 5),
-                      ],
+                              Expanded(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeOutCubic,
+                                  height: 3.5,
+                                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    color: i < count
+                                        ? _emeraldBright
+                                        : (i < filledSteps ? _blueBright : _trackEmpty),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            _goldFreePill(readySoon: filledSteps >= 5),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -459,6 +486,7 @@ class LoyaltyMiniCard extends StatelessWidget {
 
   Widget _stampCoin({
     required int step,
+    required double size,
     required bool done,
     required bool active,
     required bool next,
@@ -467,8 +495,8 @@ class LoyaltyMiniCard extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutBack,
-      width: 27,
-      height: 27,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: done

@@ -447,9 +447,13 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                           children: [
                             const DCPlusLogoBadge(size: 30, showShadow: false),
                             const SizedBox(width: 8),
-                            Text(
-                              'DrycleanPlus',
-                              style: _ts(15, FontWeight.w800, Colors.white, letterSpacing: -0.3),
+                            Flexible(
+                              child: Text(
+                                'DrycleanPlus',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _ts(15, FontWeight.w800, Colors.white, letterSpacing: -0.3),
+                              ),
                             ),
                             const SizedBox(width: 6),
                             Container(
