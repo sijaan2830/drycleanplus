@@ -7,6 +7,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../config/payment_config.dart';
 import '../../config/theme.dart';
 import '../../providers/booking_provider.dart';
+import '../../providers/loyalty_provider.dart';
 import '../../providers/prepaid_provider.dart';
 import '../../widgets/app_ui.dart';
 import 'booking_confirmation_screen.dart';
@@ -22,11 +23,15 @@ import 'booking_confirmation_screen.dart';
 class PaymentScreen extends StatefulWidget {
   final double amount;
   final String currency;
+  final double loyaltyCreditToUse;
+  final bool loyaltyCreditRequested;
 
   const PaymentScreen({
     super.key,
     required this.amount,
     this.currency = '£',
+    this.loyaltyCreditToUse = 0.0,
+    this.loyaltyCreditRequested = false,
   });
 
   @override
@@ -172,6 +177,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     setState(() => _completing = true);
     try {
       final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+      final loyaltyProvider = Provider.of<LoyaltyProvider>(context, listen: false);
       final isPrepaidPack = bookingProvider.selectedService == 'Prepaid Pack';
 
       final order = await bookingProvider.createOrder(
@@ -179,7 +185,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
         paymentStatus: _detectedManually
             ? PaymentConfig.statusPaidManualCheck
             : PaymentConfig.statusPaidUnverified,
+        loyaltyCreditToUse: widget.loyaltyCreditToUse,
+        loyaltyCreditRequested: widget.loyaltyCreditRequested,
       );
+      loyaltyProvider.setUseCreditInCheckout(false);
 
       // If prepaid pack, add to user's active prepaid packs
       if (isPrepaidPack) {

@@ -1,9 +1,11 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/theme.dart';
 import '../../providers/booking_provider.dart';
+import '../../providers/loyalty_provider.dart';
 import '../../providers/prepaid_provider.dart';
 import '../../widgets/app_ui.dart';
 import 'booking_confirmation_screen.dart';
@@ -24,23 +26,43 @@ class _PaymentOptionsScreenState extends State<PaymentOptionsScreen> {
   bool _placing = false;
 
   Future<void> _continue() async {
-    if (_choice == _PayChoice.payNow) {
+    final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+    final loyaltyProvider = Provider.of<LoyaltyProvider>(context, listen: false);
+    final bool isEstimate = bookingProvider.bookingData.selectedServices.isNotEmpty;
+    final bool creditRequested =
+        loyaltyProvider.useCreditInCheckout && loyaltyProvider.availableCredit > 0;
+    final double creditToUse = (!isEstimate && creditRequested)
+        ? math.min(loyaltyProvider.availableCredit, widget.amount)
+        : 0.0;
+    final double payable = math.max(0.0, widget.amount - creditToUse);
+
+    if (_choice == _PayChoice.payNow && payable > 0) {
       Navigator.of(context).push(
-        smoothRoute(PaymentScreen(amount: widget.amount), name: '/payment'),
+        smoothRoute(
+          PaymentScreen(
+            amount: payable,
+            loyaltyCreditToUse: creditToUse,
+            loyaltyCreditRequested: creditRequested,
+          ),
+          name: '/payment',
+        ),
       );
       return;
     }
 
-    // Pay later (COD): place order right away
+    // Pay later (COD) or 100% covered by loyalty credit: place order right away
     setState(() => _placing = true);
     try {
-      final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
       final isPrepaidPack = bookingProvider.selectedService == 'Prepaid Pack';
+      final bool paidByCreditOnly = !isEstimate && creditToUse > 0 && payable <= 0;
 
       final order = await bookingProvider.createOrder(
-        paymentMethod: 'cod',
-        paymentStatus: 'pay_on_delivery',
+        paymentMethod: paidByCreditOnly ? 'loyalty_credit' : 'cod',
+        paymentStatus: paidByCreditOnly ? 'paid' : 'pay_on_delivery',
+        loyaltyCreditToUse: creditToUse,
+        loyaltyCreditRequested: creditRequested,
       );
+      loyaltyProvider.setUseCreditInCheckout(false);
 
       if (isPrepaidPack && mounted) {
         try {

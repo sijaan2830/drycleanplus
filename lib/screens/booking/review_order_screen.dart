@@ -135,16 +135,24 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
         : 0.0;
     final double payable = math.max(0.0, updated.totalAmount - creditToUse);
 
-    if (_payNow) {
-      _open(PaymentScreen(amount: payable), '/payment');
+    if (_payNow && payable > 0) {
+      _open(
+        PaymentScreen(
+          amount: payable,
+          loyaltyCreditToUse: creditToUse,
+          loyaltyCreditRequested: creditRequested,
+        ),
+        '/payment',
+      );
       return;
     }
     setState(() => _placing = true);
     try {
       final isPrepaidPack = bp.selectedService == 'Prepaid Pack';
+      final bool paidByCreditOnly = !isEstimate && creditToUse > 0 && payable <= 0;
       final order = await bp.createOrder(
-        paymentMethod: 'cod',
-        paymentStatus: 'pay_on_delivery',
+        paymentMethod: paidByCreditOnly ? 'loyalty_credit' : 'cod',
+        paymentStatus: paidByCreditOnly ? 'paid' : 'pay_on_delivery',
         loyaltyCreditToUse: creditToUse,
         loyaltyCreditRequested: creditRequested,
       );

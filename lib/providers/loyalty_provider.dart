@@ -534,6 +534,26 @@ class LoyaltyProvider extends ChangeNotifier {
     return p == 'paid' || p == 'paid_on_delivery' || m == 'paid';
   }
 
+  static double _parseAmt(Object? v) {
+    if (v is num) return v.toDouble();
+    return double.tryParse('${v ?? ''}'.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+  }
+
+  /// Resolves the customer's net self-paid amount.
+  /// `transactionAmount`, `totalAmount`, and `finalAmount` are already net of
+  /// `loyaltyCreditUsed`, so credit is subtracted only when falling back to gross totals.
+  static double _extractSelfPaid(Map<String, dynamic> o, Map<String, dynamic> b) {
+    final Object? netRaw =
+        o['transactionAmount'] ?? o['totalAmount'] ?? o['finalAmount'] ?? b['transactionAmount'];
+    if (netRaw != null) {
+      return ((math.max(0.0, _parseAmt(netRaw))) * 100).roundToDouble() / 100.0;
+    }
+    final double gross = _parseAmt(b['totalPrice'] ?? o['subtotal']);
+    final double disc = _parseAmt(o['discountAmount'] ?? b['discountAmount']);
+    final double creditUsed = _parseAmt(o['loyaltyCreditUsed'] ?? b['loyaltyCreditUsed']);
+    return ((math.max(0.0, gross - disc - creditUsed)) * 100).roundToDouble() / 100.0;
+  }
+
   void _recomputeLiveOrders() {
     final syncedDocIds = <String>{
       for (final o in _currentRoundOrders)
@@ -549,11 +569,6 @@ class LoyaltyProvider extends ChangeNotifier {
         for (final o in r.orders)
           if (o.orderId.isNotEmpty) o.orderId,
     };
-
-    double parseAmt(Object? v) {
-      if (v is num) return v.toDouble();
-      return double.tryParse('${v ?? ''}'.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
-    }
 
     DateTime parseDate(Object? v) {
       if (v is Timestamp) return v.toDate();
@@ -582,23 +597,29 @@ class LoyaltyProvider extends ChangeNotifier {
       final bd = data['bookingData'] is Map
           ? Map<String, dynamic>.from(data['bookingData'])
           : const <String, dynamic>{};
-      final rawTotal = parseAmt(
+      final rawTotal = _parseAmt(
         data['transactionAmount'] ??
             data['totalAmount'] ??
             data['finalAmount'] ??
             bd['transactionAmount'] ??
             bd['totalPrice'],
       );
-      final creditUsed = parseAmt(data['loyaltyCreditUsed'] ?? bd['loyaltyCreditUsed']);
-      final selfPaid = math.max(0.0, ((rawTotal - creditUsed) * 100).roundToDouble() / 100.0);
+      final selfPaid = _extractSelfPaid(data, bd);
 
       final pStatus = '${data['paymentStatus'] ?? bd['paymentStatus'] ?? ''}'.trim();
       final pMethod = '${data['paymentMethod'] ?? bd['paymentMethod'] ?? ''}'.trim();
       final alreadyCounted = data['loyaltyCounted'] == true;
+      final bool completed = _isCompletedStatus(status);
+      final bool settled = completed && _isPaidStatus(pStatus, pMethod);
+
+      // Completed & paid 100%-credit orders (£0 self-paid) or already-counted orders
+      // must never linger in the active in-progress steps list.
+      if ((settled && selfPaid <= 0) || (completed && alreadyCounted)) {
+        continue;
+      }
 
       // Auto-sync any delivered+paid order that hasn't been stamped into users/{uid}.loyalty yet!
-      if (_isCompletedStatus(status) &&
-          _isPaidStatus(pStatus, pMethod) &&
+      if (settled &&
           !alreadyCounted &&
           selfPaid > 0 &&
           !_syncingOrderDocIds.contains(doc.id)) {
@@ -672,16 +693,7 @@ class LoyaltyProvider extends ChangeNotifier {
         final pMethod = '${o['paymentMethod'] ?? b['paymentMethod'] ?? ''}';
         if (!_isCompletedStatus(status) || !_isPaidStatus(pStatus, pMethod)) return;
 
-        double parseAmt(Object? v) {
-          if (v is num) return v.toDouble();
-          return double.tryParse('${v ?? ''}'.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
-        }
-
-        final total = parseAmt(
-          o['transactionAmount'] ?? o['totalAmount'] ?? o['finalAmount'] ?? b['totalPrice'],
-        );
-        final creditUsed = parseAmt(o['loyaltyCreditUsed'] ?? b['loyaltyCreditUsed']);
-        final selfPaid = math.max(0.0, ((total - creditUsed) * 100).roundToDouble() / 100.0);
+        final selfPaid = _extractSelfPaid(o, b);
         if (selfPaid <= 0) return;
 
         final userRef = db.collection('users').doc(userId);
