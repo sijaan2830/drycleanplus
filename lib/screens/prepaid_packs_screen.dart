@@ -859,12 +859,16 @@ class _PrepaidPacksScreenState extends State<PrepaidPacksScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  '${pack.usedCount}/${pack.itemCount} used',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
+                                Flexible(
+                                  child: Text(
+                                    '${pack.usedCount}/${pack.itemCount} used',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                                 if (daysLeft != null)
@@ -902,7 +906,7 @@ class _PrepaidPacksScreenState extends State<PrepaidPacksScreen> {
                 // Bottom Action Footer (.ft.bk)
                 GestureDetector(
                   onTap: () {
-                    Navigator.of(context).pushNamed('/service_selection');
+                    Navigator.of(context).pushNamed('/select_services');
                   },
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),

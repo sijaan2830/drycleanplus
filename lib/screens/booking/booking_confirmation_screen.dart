@@ -364,8 +364,20 @@ class _ConfirmationBody extends StatelessWidget {
                 ),
                 _ticketRow('Collection', '${o.bookingData.collectionDate ?? '-'} · ${o.bookingData.collectionTime ?? ''}'),
                 _ticketRow('Delivery', '${o.bookingData.deliveryDate ?? '-'} · ${o.bookingData.deliveryTime ?? ''}'),
-                _ticketRow('Items', '${o.bookingData.selectedItemsCount}'),
-                _ticketRow('Payment', isCod ? 'Pay on delivery (cash)' : 'Paid online (SumUp)'),
+                _ticketRow(
+                  'Items',
+                  o.bookingData.selectedItemsCount > 0
+                      ? '${o.bookingData.selectedItemsCount}'
+                      : 'Facility to count',
+                ),
+                _ticketRow(
+                  'Payment',
+                  isCod
+                      ? 'Pay on delivery (card or cash)'
+                      : (o.paymentMethod == 'loyalty_credit'
+                          ? 'Paid with loyalty credit'
+                          : 'Paid online (SumUp)'),
+                ),
               ],
             ),
           ),
@@ -473,13 +485,18 @@ class _ConfirmationBody extends StatelessWidget {
           if (customWidget != null)
             customWidget
           else
-            Text(
-              value,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: isOrderNumber ? 17 : 15,
-                fontWeight: FontWeight.w800,
-                color: isOrderNumber ? const Color(0xFF1553D6) : const Color(0xFF0B1F5B),
-                letterSpacing: isOrderNumber ? 0.3 : 0,
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: isOrderNumber ? 17 : 15,
+                  fontWeight: FontWeight.w800,
+                  color: isOrderNumber ? const Color(0xFF1553D6) : const Color(0xFF0B1F5B),
+                  letterSpacing: isOrderNumber ? 0.3 : 0,
+                ),
               ),
             ),
         ],

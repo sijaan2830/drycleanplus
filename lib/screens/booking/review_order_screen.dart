@@ -427,19 +427,22 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(estimate ? 'To pay now' : 'Total', style: BK.h(17)),
-                      if (estimate)
-                        Text(
-                          useCredit
-                              ? 'Loyalty credit (${money(lp.availableCredit)}) will be applied at facility billing'
-                              : 'No payment required today',
-                          style: BK.t(12, c: const Color(0xFF16A34A), w: FontWeight.w700),
-                        ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(estimate ? 'To pay now' : 'Total', style: BK.h(17)),
+                        if (estimate)
+                          Text(
+                            useCredit
+                                ? 'Loyalty credit (${money(lp.availableCredit)}) will be applied at facility billing'
+                                : 'No payment required today',
+                            style: BK.t(12, c: const Color(0xFF16A34A), w: FontWeight.w700),
+                          ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 10),
                   Text(
                     estimate ? money(0) : money(finalPayable),
                     style: GoogleFonts.plusJakartaSans(
@@ -518,10 +521,10 @@ class _ReviewOrderScreenState extends State<ReviewOrderScreen> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('DrycleanPlus+', style: BK.h(17, c: Colors.white)),
                     const SizedBox(height: 2),
-                    Text('No service fee + 15% off every order', style: BK.t(13, c: Colors.white.withValues(alpha: .85), w: FontWeight.w600)),
+                    Text('No service fee + 10% prepaid bonus', style: BK.t(13, c: Colors.white.withValues(alpha: .85), w: FontWeight.w600)),
                   ]),
                 ),
-                Text('£2.99/mo', style: BK.h(16, c: const Color(0xFFFDE047))),
+                Text('From £2.99/mo', style: BK.h(15, c: const Color(0xFFFDE047))),
                 const Icon(Icons.chevron_right_rounded, color: Colors.white70),
               ]),
             ),

@@ -1049,12 +1049,16 @@ class _TimeSlotsScreenState extends State<TimeSlotsScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Text(
-                                  'Service: ${bookingProvider.selectedService ?? 'Dry Clean'}',
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
+                                Flexible(
+                                  child: Text(
+                                    'Service: ${bookingProvider.selectedService ?? 'Dry Clean'}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1351,7 +1355,7 @@ class _TimeSlotsScreenState extends State<TimeSlotsScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              '${day.substring(0, math.min(3, day.length))}, ${DateFormat('d MMM').format(_calculateDateForDay(day))} · $time',
+                              '${day.substring(0, math.min(3, day.length))}, ${DateFormat('d MMM').format(isCollection ? _calculateDateForDay(day) : _calculateDeliveryDateForDay(day))} · $time',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w800,

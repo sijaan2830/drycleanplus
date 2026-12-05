@@ -225,7 +225,7 @@ class _PaymentOptionsScreenState extends State<PaymentOptionsScreen> {
                                   isSelected: !payNow,
                                   title: 'Pay later',
                                   tag: 'COD',
-                                  subtitle: 'Cash on delivery — pay after clothes are delivered.',
+                                  subtitle: 'Card or cash on delivery — pay after clothes are delivered.',
                                   icon: Icons.payments_rounded,
                                   accentColor: const Color(0xFF0B6E64),
                                   accentBg: const Color(0xFFE4F7F0),

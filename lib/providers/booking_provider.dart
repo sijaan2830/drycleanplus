@@ -781,7 +781,7 @@ class BookingProvider extends ChangeNotifier {
           orderDocId: firestoreOrderId,
           orderId: orderId,
           selfPaidAmount: totalAmount < 0 ? 0.0 : totalAmount,
-          isEstimate: !isPrepaidPack && orderData.selectedItems.isEmpty && totalAmount <= 0,
+          isEstimate: !isPrepaidPack && orderData.selectedItems.isEmpty,
           loyaltyCreditUsed: loyaltyCreditToUse,
         );
         

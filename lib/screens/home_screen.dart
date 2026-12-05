@@ -455,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(height: 5),
 
                               Text(
-                                'Free collection & delivery in London & Midlands',
+                                'Free collection & delivery on orders £20+',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.plusJakartaSans(
@@ -823,7 +823,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Skip the service fee for just\n£3.99 / month',
+                      'Skip the service fee\nFrom £2.99 / month',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13.5,
                         color: Colors.white.withOpacity(0.85),

@@ -1414,7 +1414,7 @@ class _ServiceOverviewScreenState extends State<ServiceOverviewScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Save up to 20% with our prepaid packs!',
+                    'Save up to 15% with our prepaid packs!',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
@@ -1567,12 +1567,16 @@ class _ServiceOverviewScreenState extends State<ServiceOverviewScreen> {
                 color: Colors.white.withOpacity(0.85),
               ),
               const SizedBox(width: 6),
-              Text(
-                'Ready to continue? Create an account to book.',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white.withOpacity(0.85),
+              Flexible(
+                child: Text(
+                  'Ready to continue? Create an account to book.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withOpacity(0.85),
+                  ),
                 ),
               ),
             ],

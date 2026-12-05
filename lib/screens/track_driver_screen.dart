@@ -382,10 +382,14 @@ class _MethodSheetState extends State<_MethodSheet> {
   late String _sel = widget.options.contains(widget.current) ? widget.current : widget.options.first;
   late final _note = TextEditingController(text: widget.note);
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: media.size.height * 0.88),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + media.viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [const UiIcon('handoff', size: 30), const SizedBox(width: 10), Text('How should we hand over?', style: BK.h(19))]),
+          Row(children: [const UiIcon('handoff', size: 30), const SizedBox(width: 10), Expanded(child: Text('How should we hand over?', style: BK.h(19)))]),
           const SizedBox(height: 12),
           for (final o in widget.options)
             RadioListTile<String>(
@@ -418,7 +422,9 @@ class _MethodSheetState extends State<_MethodSheet> {
             ),
           ),
         ]),
-      );
+      ),
+    );
+  }
 }
 
 // ======================================================================= steps

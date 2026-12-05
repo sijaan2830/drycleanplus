@@ -1034,7 +1034,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
                   onPressed: hasCredit
                       ? () {
                           lp.setUseCreditInCheckout(true);
-                          Navigator.of(context).pushNamed('/service_selection');
+                          Navigator.of(context).pushNamed('/select_services');
                         }
                       : null,
                   style: FilledButton.styleFrom(

@@ -1001,7 +1001,19 @@ class _AccountScreenState extends State<AccountScreen> {
     final minShow = Future.delayed(const Duration(milliseconds: 1200));
 
     try {
-      await _authService.currentUser?.delete();
+      final deleted = await _authService.deleteAccountAndData();
+      if (!deleted) {
+        nav.pop();
+        RouteNotifier().endLogout();
+        RouteNotifier().updateRoute('/account');
+        if (!mounted) return;
+        showAppSnack(
+          context,
+          'Verification cancelled. Please verify to delete your account.',
+          error: true,
+        );
+        return;
+      }
     } on FirebaseAuthException catch (e) {
       nav.pop();
       RouteNotifier().endLogout();
@@ -1010,7 +1022,7 @@ class _AccountScreenState extends State<AccountScreen> {
       showAppSnack(
         context,
         e.code == 'requires-recent-login'
-            ? 'For security, please log out, sign in again, then delete your account.'
+            ? 'Please verify your sign-in to confirm deleting your account.'
             : 'Could not delete your account. Please try again.',
         error: true,
       );
@@ -1024,9 +1036,6 @@ class _AccountScreenState extends State<AccountScreen> {
       return;
     }
 
-    try {
-      await _authService.signOut();
-    } catch (_) {}
     await GuestHelper.setGuestStatus(false);
     await userProvider.clearUserData();
     bookingProvider.clearBookingData();

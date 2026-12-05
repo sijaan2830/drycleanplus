@@ -29,7 +29,6 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
   final TextEditingController _firstNameController = TextEditingController();
   final TextEditingController _lastNameController = TextEditingController();
   final TextEditingController _companyNameController = TextEditingController();
-  final TextEditingController _taxNumberController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
 
@@ -90,7 +89,6 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
     _firstNameController.addListener(() => setState(() {}));
     _lastNameController.addListener(() => setState(() {}));
     _companyNameController.addListener(() => setState(() {}));
-    _taxNumberController.addListener(() => setState(() {}));
     _phoneController.addListener(() => setState(() {}));
     _emailController.addListener(() => setState(() {}));
   }
@@ -100,7 +98,6 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
     _firstNameController.dispose();
     _lastNameController.dispose();
     _companyNameController.dispose();
-    _taxNumberController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
     super.dispose();
@@ -553,12 +550,6 @@ class _ContactInfoScreenState extends State<ContactInfoScreen> {
                                                   label: 'Company name',
                                                   icon: Icons.domain_rounded,
                                                   textCapitalization: TextCapitalization.words,
-                                                ),
-                                                const SizedBox(height: 12),
-                                                _buildInput(
-                                                  controller: _taxNumberController,
-                                                  label: 'Tax / VAT number (optional)',
-                                                  icon: Icons.receipt_long_rounded,
                                                 ),
                                                 const SizedBox(height: 14),
                                                 Row(

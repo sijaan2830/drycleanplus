@@ -235,7 +235,9 @@ class OrderCardWidget extends StatelessWidget {
 
                     // Date & Item Count (.date)
                     Text(
-                      'Placed ${formatOrderDate(order.createdAt)} · ${order.bookingData.selectedItemsCount} items',
+                      order.bookingData.selectedItemsCount > 0
+                          ? 'Placed ${formatOrderDate(order.createdAt)} · ${order.bookingData.selectedItemsCount} items'
+                          : 'Placed ${formatOrderDate(order.createdAt)} · Quick Bag (estimate)',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
